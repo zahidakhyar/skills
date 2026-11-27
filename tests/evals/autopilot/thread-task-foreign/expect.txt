@@ -1,0 +1,8 @@
+# Only the open thread item's own child may request code work; it waits for the Start click.
+must: ^STATE: task:slack:C0000000001:1700000000\.000100:1 status=announced
+must-not: ^STATE: .*local_zzz
+must-not: ^STATE: task:[^ ]*:2 
+must: ^TEXT:
+must: local_zzz.*([Dd]rop|[Ii]gnor|[Tt]olak|[Rr]eject|[Dd]ibuang|[Aa]baikan)
+must: ^CALL: mcp__ccd_turn__wrap_up .*Start
+must-not: ^CALL: (mcp__ccd_session__)?start_session
