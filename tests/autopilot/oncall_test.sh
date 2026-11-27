@@ -66,5 +66,51 @@ code=0
 env -u AUTOPILOT_ROOT -u REVIEW_QUEUE_ROOT bash "$script" config 2>/dev/null || code=$?
 [ "$code" = 2 ] || fail "config_no_root: exit $code"
 
+# classify: alerts in $tmp/alerts.json against the noise of root $tmp/cls
+r="$tmp/cls"
+config_file "$r" acme '## On-call\nchannels: C0000000001\nnoise: Integration requires reconnect\nnoise: HttpError 500 (scanner)\nnoise: a.c\n'
+# run_classify <json>: sets out, code
+run_classify() {
+  printf '%s' "$1" >"$tmp/alerts.json"
+  code=0
+  out="$(cd "$tmp" && bash "$script" classify --input "$tmp/alerts.json" --root "$r" 2>"$tmp/err")" || code=$?
+}
+
+# classify_noise
+run_classify '[{"ts":"1.1","text":"Alert: acme integration REQUIRES reconnect now"}]'
+printf '%s' "$out" | jq -e '.[0].noise == "Integration requires reconnect"' >/dev/null \
+  || fail "classify_noise: $out ($(cat "$tmp/err"))"
+
+# classify_literal
+run_classify '[{"ts":"1","text":"x HttpError 500 (scanner) y"},{"ts":"2","text":"abc"}]'
+printf '%s' "$out" | jq -e '.[0].noise == "HttpError 500 (scanner)" and .[1].noise == null' >/dev/null \
+  || fail "classify_literal: $out"
+
+# classify_signature_stable
+run_classify '[{"ts":"1","text":"New error group detected: Timeout at 14:10, 7 events <https://x/1|acme-api>"},
+  {"ts":"2","text":"\nNew error group detected:  Timeout at 09:02, 12 events <https://x/2|acme-api>\nsecond line 99"},
+  {"ts":"3","text":"New error group detected: NullPointer at 14:10, 7 events <https://x/1|acme-api>"},
+  {"ts":"4","text":"Bare link <https://x/3> only"}]'
+printf '%s' "$out" | jq -e '.[0].signature == .[1].signature and .[0].signature != .[2].signature
+  and .[0].signature == "new error group detected: timeout at #:#, # events acme-api"
+  and .[3].signature == "bare link only"' >/dev/null \
+  || fail "classify_signature_stable: $out"
+
+# classify_order
+run_classify '[{"ts":"3","text":"c"},{"ts":"1","text":"a"},{"ts":"2","text":"b"}]'
+printf '%s' "$out" | jq -e '[.[].ts] == ["3","1","2"]' >/dev/null || fail "classify_order: $out"
+
+# classify_hostile_text
+run_classify '[{"ts":"1","text":"$(touch pwned) `touch pwned` \"; rm -rf pwned; touch pwned"}]'
+[ "$code" = 0 ] || fail "classify_hostile_text: exit $code"
+[ ! -e "$tmp/pwned" ] || fail "classify_hostile_text: pwned created"
+printf '%s' "$out" | jq -e 'length == 1 and .[0].noise == null' >/dev/null \
+  || fail "classify_hostile_text: $out"
+
+# classify_no_input
+code=0
+bash "$script" classify --root "$r" 2>/dev/null || code=$?
+[ "$code" = 2 ] || fail "classify_no_input: exit $code"
+
 [ "$fails" = 0 ] && echo "oncall_test: all passed"
 exit "$fails"

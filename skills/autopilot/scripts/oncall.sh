@@ -2,6 +2,7 @@
 # On-call helpers for the autopilot coordinator.
 #
 #   oncall.sh config [--root <dir>]
+#   oncall.sh classify --input <file> [--root <dir>]
 #
 # --root  where the clones live (default: $AUTOPILOT_ROOT, then $REVIEW_QUEUE_ROOT;
 #         one of the three is required).
@@ -15,16 +16,25 @@
 # Lines inside <!-- --> and " # ..." trailing comments are skipped.
 # Prints {config, channels, noise, skill}. Exit 3: no section, or no channels.
 # Exit 4: more than one section (every path is listed on stderr).
+#
+# classify: <file> holds [{ts, text}] alerts (written with the Write tool, so
+# Slack text never reaches a command line). Prints [{ts, noise, signature}] in
+# input order. noise: the first config pattern found in text as a
+# case-insensitive fixed string, else null. signature: the first non-empty
+# line with Slack links reduced to their label, lowercased, digit runs as "#",
+# whitespace collapsed, at most 120 chars; equal for two firings of one error.
 set -euo pipefail
 
-usage() { echo "usage: oncall.sh config [--root <dir>]" >&2; exit 2; }
+usage() { echo "usage: oncall.sh config|classify [--input <file>] [--root <dir>]" >&2; exit 2; }
 
 cmd="${1:-}"
 [ $# -gt 0 ] && shift
 root="${AUTOPILOT_ROOT:-${REVIEW_QUEUE_ROOT:-}}"
+input=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) root="${2:?--root needs a directory}"; shift 2 ;;
+    --input) input="${2:?--input needs a file}"; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -80,7 +90,27 @@ config() {
   printf '%s\n' "$json"
 }
 
+classify() {
+  if [ -z "$input" ]; then
+    echo "classify needs --input <file>" >&2; exit 2
+  fi
+  if [ ! -f "$input" ]; then
+    echo "input is not a file: $input" >&2; exit 2
+  fi
+  local noise
+  noise="$(config | jq -c '.noise')"
+  jq -c --argjson noise "$noise" '
+    def sign: ([split("\n")[] | select(test("\\S"))] | first // "")
+      | gsub("<[^>|]*\\|(?<l>[^>]*)>"; "\(.l)") | gsub("<[^>]*>"; "")
+      | ascii_downcase | gsub("[0-9]+"; "#") | gsub("\\s+"; " ")
+      | gsub("^ | $"; "") | .[:120];
+    [.[] | (.text // "") as $t | ($t | ascii_downcase) as $low
+     | {ts, noise: (first($noise[] | select(. as $p | $low | index($p | ascii_downcase))) // null),
+        signature: ($t | sign)}]' "$input"
+}
+
 case "$cmd" in
   config) config ;;
+  classify) classify ;;
   *) usage ;;
 esac
