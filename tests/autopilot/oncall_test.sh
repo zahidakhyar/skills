@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Tests for skills/autopilot/scripts/oncall.sh.
+set -euo pipefail
+
+script="$(cd "$(dirname "$0")/../.." && pwd)/skills/autopilot/scripts/oncall.sh"
+tmp="$(cd "$(mktemp -d)" && pwd -P)"
+trap 'rm -rf "$tmp"' EXIT
+fails=0
+fail() { echo "FAIL: $*"; fails=$((fails + 1)); }
+
+# config_file <root> <rel dir> <text>: write <root>/<rel dir>/.claude/autopilot.md
+config_file() {
+  mkdir -p "$1/$2/.claude"
+  printf '%b' "$3" >"$1/$2/.claude/autopilot.md"
+}
+
+# run_config <root>: sets out, err, code
+run_config() {
+  code=0
+  out="$(bash "$script" config --root "$1" 2>"$tmp/err")" || code=$?
+  err="$(cat "$tmp/err")"
+}
+
+# config_single
+r="$tmp/single"
+config_file "$r" acme '# autopilot\n\n## Pickup\nrule: assignee:@me\n\n## On-call\nchannels: C0000000001, C0000000002\nnoise: Integration requires reconnect\nnoise: HttpError 500 (scanner)   # always noise\nskill: oncall-notes\n\n## notes\nnoise: not-this-one\n'
+run_config "$r"
+[ "$code" = 0 ] || fail "config_single: exit $code ($err)"
+printf '%s' "$out" | jq -e --arg c "$r/acme/.claude/autopilot.md" \
+  '.config == $c and .channels == ["C0000000001","C0000000002"]
+   and .noise == ["Integration requires reconnect","HttpError 500 (scanner)"]
+   and .skill == "oncall-notes"' >/dev/null \
+  || fail "config_single: $out"
+
+# config_commented
+r="$tmp/commented"
+config_file "$r" . '## On-call\nchannels: C0000000001\n<!-- noise: hidden one -->\n<!--\nnoise: hidden two\n-->\nnoise: shown\n'
+run_config "$r"
+printf '%s' "$out" | jq -e '.noise == ["shown"] and .skill == null' >/dev/null \
+  || fail "config_commented: $out ($err)"
+
+# config_none
+r="$tmp/none"
+config_file "$r" acme '## Pickup\nrule: assignee:@me\n'
+run_config "$r"
+[ "$code" = 3 ] || fail "config_none: exit $code"
+case "$err" in *"no ## On-call section"*) ;; *) fail "config_none: stderr '$err'" ;; esac
+
+# config_two
+r="$tmp/two"
+config_file "$r" a '## On-call\nchannels: C0000000001\n'
+config_file "$r" b/c '## On-call\nchannels: C0000000002\n'
+run_config "$r"
+[ "$code" = 4 ] || fail "config_two: exit $code"
+case "$err" in *"$r/a/.claude/autopilot.md"*"$r/b/c/.claude/autopilot.md"*) ;; *) fail "config_two: stderr '$err'" ;; esac
+
+# config_no_channels
+r="$tmp/nochan"
+config_file "$r" acme '## On-call\nskill: oncall-notes\n'
+run_config "$r"
+[ "$code" = 3 ] || fail "config_no_channels: exit $code"
+case "$err" in *"has no channels"*) ;; *) fail "config_no_channels: stderr '$err'" ;; esac
+
+# config_no_root
+code=0
+env -u AUTOPILOT_ROOT -u REVIEW_QUEUE_ROOT bash "$script" config 2>/dev/null || code=$?
+[ "$code" = 2 ] || fail "config_no_root: exit $code"
+
+[ "$fails" = 0 ] && echo "oncall_test: all passed"
+exit "$fails"
