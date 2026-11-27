@@ -23,12 +23,12 @@ run_config() {
 
 # config_single
 r="$tmp/single"
-config_file "$r" acme '# autopilot\n\n## Pickup\nrule: assignee:@me\n\n## On-call\nchannels: C0000000001, C0000000002\nnoise: Integration requires reconnect\nnoise: HttpError 500 (scanner)   # always noise\nskill: oncall-notes\n\n## notes\nnoise: not-this-one\n'
+config_file "$r" acme '# autopilot\n\n## Pickup\nrule: assignee:@me\n\n## On-call\nchannels: C0000000001, C0000000002\nnoise: Integration requires reconnect\nnoise: Disk (sda1) at 9.5% [warn]*   # always noise\nskill: oncall-notes\n\n## notes\nnoise: not-this-one\n'
 run_config "$r"
 [ "$code" = 0 ] || fail "config_single: exit $code ($err)"
 printf '%s' "$out" | jq -e --arg c "$r/acme/.claude/autopilot.md" \
   '.config == $c and .channels == ["C0000000001","C0000000002"]
-   and .noise == ["Integration requires reconnect","HttpError 500 (scanner)"]
+   and .noise == ["Integration requires reconnect","Disk (sda1) at 9.5% [warn]*"]
    and .skill == "oncall-notes"' >/dev/null \
   || fail "config_single: $out"
 
@@ -38,6 +38,25 @@ config_file "$r" . '## On-call\nchannels: C0000000001\n<!-- noise: hidden one --
 run_config "$r"
 printf '%s' "$out" | jq -e '.noise == ["shown"] and .skill == null' >/dev/null \
   || fail "config_commented: $out ($err)"
+
+# config_hash_kept: "#" inside a value is text, " # " starts a comment
+r="$tmp/hash"
+config_file "$r" . '## On-call\nchannels: C0000000001\nnoise: Error #5 in checkout\nnoise: plain   # a comment\n'
+run_config "$r"
+printf '%s' "$out" | jq -e '.noise == ["Error #5 in checkout","plain"]' >/dev/null \
+  || fail "config_hash_kept: $out ($err)"
+
+# config_commented_section: a section inside <!-- --> is not live
+r="$tmp/cmtsec"
+config_file "$r" . '<!--\n## On-call\nchannels: C0000000009\n-->\n## Pickup\nrule: assignee:@me\n'
+run_config "$r"
+[ "$code" = 3 ] || fail "config_commented_section: exit $code ($out)"
+
+# config_two_in_one_file
+r="$tmp/twoone"
+config_file "$r" acme '## On-call\nchannels: C0000000001\n\n## On-call\nchannels: C0000000002\n'
+run_config "$r"
+[ "$code" = 4 ] || fail "config_two_in_one_file: exit $code ($out)"
 
 # config_none
 r="$tmp/none"
@@ -61,6 +80,12 @@ run_config "$r"
 [ "$code" = 3 ] || fail "config_no_channels: exit $code"
 case "$err" in *"has no channels"*) ;; *) fail "config_no_channels: stderr '$err'" ;; esac
 
+# config_empty_section: a heading with no key lines → no channels, exit 3
+r="$tmp/empty"
+config_file "$r" . '## On-call\n'
+run_config "$r"
+[ "$code" = 3 ] || fail "config_empty_section: exit $code"
+
 # config_no_root
 code=0
 env -u AUTOPILOT_ROOT -u REVIEW_QUEUE_ROOT bash "$script" config 2>/dev/null || code=$?
@@ -68,7 +93,7 @@ env -u AUTOPILOT_ROOT -u REVIEW_QUEUE_ROOT bash "$script" config 2>/dev/null || 
 
 # classify: alerts in $tmp/alerts.json against the noise of root $tmp/cls
 r="$tmp/cls"
-config_file "$r" acme '## On-call\nchannels: C0000000001\nnoise: Integration requires reconnect\nnoise: HttpError 500 (scanner)\nnoise: a.c\n'
+config_file "$r" acme '## On-call\nchannels: C0000000001\nnoise: Integration requires reconnect\nnoise: Disk (sda1) at 9.5% [warn]*\nnoise: a.c\n'
 # run_classify <json>: sets out, code
 run_classify() {
   printf '%s' "$1" >"$tmp/alerts.json"
@@ -82,8 +107,8 @@ printf '%s' "$out" | jq -e '.[0].noise == "Integration requires reconnect"' >/de
   || fail "classify_noise: $out ($(cat "$tmp/err"))"
 
 # classify_literal
-run_classify '[{"ts":"1","text":"x HttpError 500 (scanner) y"},{"ts":"2","text":"abc"}]'
-printf '%s' "$out" | jq -e '.[0].noise == "HttpError 500 (scanner)" and .[1].noise == null' >/dev/null \
+run_classify '[{"ts":"1","text":"x Disk (sda1) at 9.5% [warn]* y"},{"ts":"2","text":"abc"}]'
+printf '%s' "$out" | jq -e '.[0].noise == "Disk (sda1) at 9.5% [warn]*" and .[1].noise == null' >/dev/null \
   || fail "classify_literal: $out"
 
 # classify_signature_stable
@@ -95,6 +120,11 @@ printf '%s' "$out" | jq -e '.[0].signature == .[1].signature and .[0].signature 
   and .[0].signature == "new error group detected: timeout at #:#, # events acme-api"
   and .[3].signature == "bare link only"' >/dev/null \
   || fail "classify_signature_stable: $out"
+
+# classify_empty_signature: no text → null signature, never ""
+run_classify '[{"ts":"1","text":""},{"ts":"2"},{"ts":"3","text":"<https://x/1>"}]'
+printf '%s' "$out" | jq -e 'map(.signature) == [null,null,null]' >/dev/null \
+  || fail "classify_empty_signature: $out"
 
 # classify_order
 run_classify '[{"ts":"3","text":"c"},{"ts":"1","text":"a"},{"ts":"2","text":"b"}]'

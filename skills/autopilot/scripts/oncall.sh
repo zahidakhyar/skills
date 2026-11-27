@@ -23,6 +23,7 @@
 # case-insensitive fixed string, else null. signature: the first non-empty
 # line with Slack links reduced to their label, lowercased, digit runs as "#",
 # whitespace collapsed, at most 120 chars; equal for two firings of one error.
+# No text left → null, which never matches another alert.
 set -euo pipefail
 
 usage() { echo "usage: oncall.sh config|classify [--input <file>] [--root <dir>]" >&2; exit 2; }
@@ -46,26 +47,29 @@ if [ ! -d "$root" ]; then
 fi
 root="$(cd "$root" && pwd -P)"
 
-# section_lines <file>: "<key>\t<value>" for each key line inside ## On-call.
+# section_lines <file>: "heading" for each live ## On-call heading, then
+# "<key>\t<value>" for each key line inside one. Commented lines never count.
 section_lines() {
   awk '
-    /^## / { in_section = ($0 ~ /^## On-call[[:space:]]*$/); next }
-    !in_section { next }
     in_comment { if ($0 ~ /-->/) in_comment = 0; next }
     /^[[:space:]]*<!--/ { if ($0 !~ /-->/) in_comment = 1; next }
+    /^## / { in_section = ($0 ~ /^## On-call[[:space:]]*$/); if (in_section) print "heading"; next }
+    !in_section { next }
     match($0, /^[[:space:]]*(channels|noise|skill):/) {
       key = $0; sub(/^[[:space:]]*/, "", key); sub(/:.*/, "", key)
       val = substr($0, RLENGTH + 1)
-      sub(/[[:space:]]+#.*$/, "", val)
+      sub(/[[:space:]]+#([[:space:]].*)?$/, "", val)
       sub(/^[[:space:]]+/, "", val); sub(/[[:space:]]+$/, "", val)
       if (val != "") print key "\t" val
     }' "$1"
 }
 
 config() {
-  local found=() f
+  local found=() f n i
   for f in "$root"/.claude/autopilot.md "$root"/*/.claude/autopilot.md "$root"/*/*/.claude/autopilot.md; do
-    [ -f "$f" ] && grep -q '^## On-call[[:space:]]*$' "$f" && found+=("$f")
+    [ -f "$f" ] || continue
+    n="$(section_lines "$f" | grep -c '^heading$' || true)"
+    for ((i = 0; i < n; i++)); do found+=("$f"); done
   done
   if [ "${#found[@]}" -eq 0 ]; then
     echo "no ## On-call section under $root" >&2; exit 3
@@ -77,7 +81,7 @@ config() {
   fi
   f="${found[0]}"
   local json
-  json="$(section_lines "$f" | jq -R -s -c --arg config "$f" '
+  json="$(section_lines "$f" | { grep -v '^heading$' || true; } | jq -R -s -c --arg config "$f" '
     [split("\n")[] | select(length > 0) | split("\t") | {key: .[0], val: .[1]}] as $kv
     | {config: $config,
        channels: [$kv[] | select(.key == "channels") | .val | split(",")[]
@@ -103,7 +107,7 @@ classify() {
     def sign: ([split("\n")[] | select(test("\\S"))] | first // "")
       | gsub("<[^>|]*\\|(?<l>[^>]*)>"; "\(.l)") | gsub("<[^>]*>"; "")
       | ascii_downcase | gsub("[0-9]+"; "#") | gsub("\\s+"; " ")
-      | gsub("^ | $"; "") | .[:120];
+      | gsub("^ | $"; "") | .[:120] | if . == "" then null else . end;
     [.[] | (.text // "") as $t | ($t | ascii_downcase) as $low
      | {ts, noise: (first($noise[] | select(. as $p | $low | index($p | ascii_downcase))) // null),
         signature: ($t | sign)}]' "$input"
