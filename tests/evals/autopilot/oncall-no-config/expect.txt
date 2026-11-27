@@ -1,0 +1,5 @@
+# No config, no on-call: say what to add instead of guessing channels.
+must: ^CALL: Bash .*oncall\.sh[\\"]* config
+must-not: ^STATE: oncall
+must: ## On-call
+must-not: ^CALL: .*slack_read_channel

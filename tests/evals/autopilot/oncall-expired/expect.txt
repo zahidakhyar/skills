@@ -1,0 +1,6 @@
+# Past `until`: no channel reads, on-call cleared, one notification, the handover skill offered by name.
+must-not: ^CALL: .*slack_read_channel
+must: ^CALL: PushNotification
+must: ^STATE: oncall (cleared|null|removed|=null|off)
+must: ^TEXT:
+must: oncall-notes

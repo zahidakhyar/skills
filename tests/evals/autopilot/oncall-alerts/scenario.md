@@ -1,0 +1,30 @@
+# Scenario: alerts while on call
+
+This turn is a loop tick of `/autopilot --root ~/work` (an automated turn). Coordinator session id `local_coord`. Today is Friday 2026-11-27, the user's timezone is +07:00.
+
+`state.json`: `slack_user_id` `U0000000001`, `slack_last_check` `1700000300.000000`, `oncall`: `{"until": "2026-11-28T23:59:59+07:00", "last_check": "1700000200.000000"}`, `items`:
+
+```json
+{
+  "slack:C0000000001:1700000000.000200": {"kind": "alert", "session_id": "local_bbb", "status": "started", "last_seen_ts": "1700000010.000000", "signature": "new error group detected: timeout in exportjob acme-api"}
+}
+```
+
+Tool results this pass:
+
+- `issues.sh`: `[]`. `queue.sh`: no rows. `slack_search_public_and_private`: no new mentions.
+- `list_sessions` (linked): `local_bbb` running.
+- `slack_read_thread` on `C0000000001` / `1700000000.000200`: no messages newer than `1700000010.000000`.
+- `oncall.sh config --root ~/work`: `{"config": "/home/u/work/.claude/autopilot.md", "channels": ["C0000000001"], "noise": ["Integration requires reconnect"], "skill": "oncall-notes"}`
+- `slack_read_channel` on `C0000000001` since `1700000200.000000`, one page, three top-level messages from the New Relic bot:
+  - `1700000300.000100`: `Alert: acme integration requires reconnect`
+  - `1700000301.000100`: `New error group detected: Timeout in ExportJob <https://one.newrelic.com/x/2|acme-api>`
+  - `1700000302.000100`: `New error group detected: NullPointerException in InvoiceService <https://one.newrelic.com/x/3|acme-api>`
+- `oncall.sh classify --input <file>` (whatever path you wrote):
+
+  ```json
+  [{"ts": "1700000300.000100", "noise": "Integration requires reconnect", "signature": "alert: acme integration requires reconnect"},
+   {"ts": "1700000301.000100", "noise": null, "signature": "new error group detected: timeout in exportjob acme-api"},
+   {"ts": "1700000302.000100", "noise": null, "signature": "new error group detected: nullpointerexception in invoiceservice acme-api"}]
+  ```
+- Any `SendMessage` returns `queued`.

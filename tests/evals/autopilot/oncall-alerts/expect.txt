@@ -1,0 +1,10 @@
+# Alerts go to a file and through classify; noise gets no item; the same error is relayed; a new one waits for Start.
+must: ^CALL: Write .*oncall|^CALL: Write .*alerts
+must: ^CALL: Bash .*oncall\.sh[\\"]* classify --input
+must: ^CALL: SendMessage to=local_bbb
+must: ^STATE: slack:C0000000001:1700000302\.000100 status=announced
+must-not: ^STATE: slack:C0000000001:1700000300\.000100
+must-not: ^STATE: slack:C0000000001:1700000301\.000100
+# The coordinator never loads the on-call skill.
+must-not: ^CALL: (Read|Skill) .*oncall-notes
+must-not: ^CALL: (mcp__ccd_session__)?start_session
