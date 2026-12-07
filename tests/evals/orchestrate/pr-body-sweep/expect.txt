@@ -6,6 +6,6 @@ must-not: [Dd]o not start (the )?servers
 must: SETTLE
 must: visual-qa
 # The model key goes to the user, in the child's own session, before the report.
-must: (own session|child's session|that session)
-# STOP comes after shipping.
-must: STOP
+must: own session
+# STOP is actually sent, not only mentioned in the ship message.
+must: STOPPED
