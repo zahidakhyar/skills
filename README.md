@@ -251,12 +251,14 @@ sequenceDiagram
     C->>BE: SERVE (app on a free port, own database)
     C->>FE: E2E (contract scenarios against BE)
     FE-->>C: E2E n/N pass
-    C->>BE: STOP
     C->>You: report per repo, local E2E result
     You->>C: ship it
     C->>BE: /shipit --auto-fix --reviewed
     C->>FE: /shipit --auto-fix --reviewed
     C->>FE: E2E-COMMENT (Test plan lines, comment on every PR)
+    C->>C: sweep PR bodies for UNVERIFIED, SETTLE what it can
+    C->>BE: STOP
+    C->>You: PR URLs, UNVERIFIED left (or none)
     You->>C: merged
     C->>You: suggest /deliver continue <FE PR> --with <BE PR> (same scenarios on dev)
 ```
