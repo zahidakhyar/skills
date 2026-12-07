@@ -94,7 +94,7 @@ Always address a child with `SendMessage` `to` = its `local_…` id from the `st
 - `BLOCKED: <question>` → answer it from the plans, the contract, or the code. If they cannot settle it, ask the user and send the answer to the child.
 - `CONTRACT: <proposed change>` → decide with the user. Accepted → edit the contract file, then `SendMessage` every affected child: the exact change and the contract path. Rejected → tell the requesting child to build against the contract as it stands.
 - `DONE` → review that repo: `git -C <repo root> log --oneline <base>..<branch>` and `git -C <repo root> diff <base>...<branch>` against the plan's Goal. A finding to fix → `SendMessage` that child `FIX: <finding>, then <final verification>, commit, end your turn with FIXED`, and check the fix diff on `FIXED`. This pass checks that the branch does what the plan says; the bug review is step 5's, by a separate reviewer.
-- An end-of-turn note that opens with none of these lines, nor with the reply line a later step asked for (`FIXED`, `SERVING`, `E2E`, `STOPPED`, `SHIPPED`, `DRAFT`, `COMMENTED`, their `CANNOT` and `NOT` forms) (a question, an error, a child that stopped before `READY`) → the child is idle and nothing will move it. Read the note, then `SendMessage` the child what it needs: the answer, or the step it skipped, and the line its turn must end with. The same child does it a second time → tell the user instead of sending a third message. A note that opens with a PR URL after `/shipit` is not this case: step 7 handles it.
+- An end-of-turn note that opens with none of these lines, nor with the reply line a later step asked for (`FIXED`, `SERVING`, `E2E`, `STOPPED`, `SHIPPED`, `DRAFT`, `COMMENTED`, `SETTLED`, `PUSHED`, their `CANNOT` and `NOT` forms) (a question, an error, a child that stopped before `READY`) → the child is idle and nothing will move it. Read the note, then `SendMessage` the child what it needs: the answer, or the step it skipped, and the line its turn must end with. The same child does it a second time → tell the user instead of sending a third message. A note that opens with a PR URL after `/shipit` is not this case: step 7 handles it.
 - `DONE` from a child that was given the READY line and never sent it → it built at the effort it inherited. Review it as usual, name that level in the report, and raise the child to `high` (step 3's `set_session_effort` call) before its first `FIX`.
 
 A note is the child's claim, not proof. Check the diff before telling the user anything is done. A DONE line with "no advisor" means the child ran without its quality backstop; review that diff more closely and tell the user.
@@ -182,14 +182,14 @@ The seam check compares text. This runs the client against the server, before an
    or CANNOT RUN: <what is missing>.
    ```
 3. Read `result.md`, not the note. A failing scenario is a finding: compare what came back with the contract and send `FIX` to the side that deviates, as in the seam check. After any `FIX`, check the diff and re-run the seam check; after a server fix send `SERVE` again, then `E2E` again. Up to 2 rounds, counted apart from the seam check's, then carry the failure into the report.
-4. Always, whatever the outcome: `SendMessage` each server child `STOP: stop the app you started for SERVE and remove its compose project with its volumes (docker compose -p <name> down -v) or drop its database. Nothing of yours is running → nothing to do. End your turn with STOPPED.` A server child that got `SERVE` and has not answered `STOPPED` (the run was interrupted) gets `STOP` before step 7 sends `/shipit` and before step 8 archives it.
+4. Leave the servers running here: `/shipit`'s visual gate in step 7 needs them. `STOP` is still mandatory, whatever the outcome: `SendMessage` each server child `STOP: stop the app you started for SERVE and remove its compose project with its volumes (docker compose -p <name> down -v) or drop its database. Nothing of yours is running → nothing to do. End your turn with STOPPED.` Send it once every child has answered step 7's `/shipit` and the PR body sweep is done, or as soon as the user decides not to ship. A server child that got `SERVE` and has not answered `STOPPED` (the run was interrupted) gets `STOP` before step 8 archives it.
 5. Record the tested commit per repo (`git -C <repo root> rev-parse --short <branch>`). `CANNOT SERVE` or `CANNOT RUN` → there is no result: the report says `UNVERIFIED: local E2E, <reason>`.
 
 #### Review of this step's fixes
 
 Runs after the last seam check and the local E2E, and just the same when the E2E never started (the seam check hit its round cap with findings open) or ended in `CANNOT SERVE` or `CANNOT RUN`. The commits this step's `FIX`es added are the only ones no reviewer has seen, and `/shipit --reviewed` will not review them either.
 
-For each repo whose branch moved past its reviewed commit (step 5): one reviewer as in step 5, with the round 2+ lines of the brief, earlier findings = this step's findings sent to that child, fix commits = `<reviewed commit>..<branch>`. High or Medium → one `FIX` to the child, check its diff, then the seam check once more, and when the local E2E ran, `SERVE`, `E2E` and `STOP` once more, recording the tested commit again. No second reviewer: what is still open goes into the report, which also says that this last fix was read by the coordinator only. No branch moved → skip this.
+For each repo whose branch moved past its reviewed commit (step 5): one reviewer as in step 5, with the round 2+ lines of the brief, earlier findings = this step's findings sent to that child, fix commits = `<reviewed commit>..<branch>`. High or Medium → one `FIX` to the child, check its diff, then the seam check once more, and when the local E2E ran, `SERVE` and `E2E` once more, recording the tested commit again. No second reviewer: what is still open goes into the report, which also says that this last fix was read by the coordinator only. No branch moved → skip this.
 
 If this session has an advisor tool, call it once before leaving this step, after the last seam check and the local E2E, and before the report. Each child's advisor saw one repo only, so this is the one review in the flow with no second look. It reads only this conversation, so the contract and the server and client excerpts you compared must be in it, not just your conclusion. No advisor tool → skip it and add "seam check: no advisor" to the report.
 
@@ -197,7 +197,14 @@ If this session has an advisor tool, call it once before leaving this step, afte
 
 Report to the user: per repo the branch, commits, the child's model and effort, verification result, review rounds run with the model that reviewed (this session's), and what was fixed; then anything still open with severity labels (**High**, **Medium**, **Low**, **Nit**), and the Pre-existing bugs from the reviewers' findings as issue candidates. "Clean" means `/code-review` and the seam check found nothing High or Medium, not that the code is proven bug-free; say it that way.
 
-Branches stay unmerged and unpushed until the user says to ship. Then `SendMessage` each child "Run /shipit with base <base> --auto-fix --reviewed. End your turn with a first line SHIPPED: <PR URL>, or DRAFT: <PR URL>, or NOT SHIPPED: <the check that is still red, with its output>"; each child opens its own PR from its own repo, and Auto-fix keeps CI and review comments handled there. `--reviewed` skips `/shipit`'s own review, since step 5 already did it; its typecheck, lint and tests still run. Merging stays the user's call.
+Branches stay unmerged and unpushed until the user says to ship. Then `SendMessage` each child:
+```
+Run /shipit with base <base> --auto-fix --reviewed.
+<Only to a client child, when step 6's servers are up:> The servers from SERVE are still running: <repo: base URL, one per server>. /shipit's visual gate uses them: point your app at them as in E2E. Leave them running; STOP comes later.
+In the PR body's "## Test plan", write the review as exactly: - [x] Review kode: loop review orchestrate, <n> round reviewer <model>, <result>. Never write it as skipped.
+End your turn with a first line SHIPPED: <PR URL>, or DRAFT: <PR URL>, or NOT SHIPPED: <the check that is still red, with its output>
+```
+Fill the review line per repo yourself: the reviewer rounds step 5 and step 6 ran on that repo, this session's model, and the result (`no High/Medium left`, or the findings still open with their severity). Never tell a child to skip starting servers: the visual gate then has nothing to open. Each child opens its own PR from its own repo, and Auto-fix keeps CI and review comments handled there. `--reviewed` skips `/shipit`'s own review, since step 5 already did it; its typecheck, lint and tests still run. Merging stays the user's call.
 
 With 2+ repos the report also has the local E2E line (`E2E local: <n>/<N> pass`, the failing scenarios, or the `UNVERIFIED` reason) and says that shipping posts the result as a comment on every PR. A scenario still failing → when the user says to ship, ask once whether to ship with it open. `UNVERIFIED` does not hold the ship.
 
@@ -223,6 +230,24 @@ An Auto-fix event about this "## E2E" comment needs no action. End your turn wit
 Fill `<commit line>` yourself from step 6's tested commits, client first: `` `<sha7>`, `<server repo>@<sha7>` ``. Those are the commits E2E ran on; `/shipit` may have added a format commit on top, and the comment does not claim it. The line format and the comment shape are the `deliver` skill's, so `/deliver continue` after the merge (step 8) rebuilds its scenarios from those lines and posts its dev result under this comment.
 
 `/shipit`'s gate can end three ways; report each repo's: a PR opened (`SHIPPED`), a draft PR (`DRAFT`: High tier with an unverified test), or stopped before the push (`NOT SHIPPED`: a check still red). Stopped → the child's message carries the failing output; treat it like a step 5 round that left a finding open. A note that opens with a PR URL instead of one of the three lines (the URL is `/shipit`'s own output) is not a stalled child: `gh pr view <URL> --json isDraft,state` and count it as `SHIPPED` or `DRAFT`.
+
+#### PR body sweep, STOP, report
+
+Once every child answered `/shipit` (and `COMMENTED`, when it got `E2E-COMMENT`), and before reporting the PRs, read each PR body for lines this session could still settle:
+```bash
+gh pr view <N> -R <owner/repo> --json body -q .body | grep -niE 'unverified|belum diselidiki|dilewati|not run|stub'
+```
+For each hit:
+- This session can settle it (a service it can start, a failing spec it can run on `<base>` and on the branch to see which one breaks it, a re-run) → a server it needs is down → `SERVE` first. Then `SendMessage` the child:
+  ```
+  SETTLE: the PR body line "<the line>" can be settled here. <One of: Run /visual-qa <base> with your app pointed at <server base URLs>, the way E2E did; it starts your app itself. | Run <spec> on <base> and on your branch; the branch breaks it → fix it. | Re-run <command>.> Commit any code change, but do not push yet. Replace the line in the PR body with - [x] <what was checked>: <evidence> (gh pr view <N> --json body, edit, gh pr edit <N> --body-file <file>).
+  End your turn with SETTLED: <the new line>, <commit or "no commit">, or CANNOT SETTLE: <what is missing>.
+  ```
+  A commit → one reviewer as in step 6's "Review of this step's fixes", then `SendMessage` the child `PUSH: push your branch to its PR. End your turn with PUSHED.` A High or Medium from that reviewer → `FIX` first, then `PUSH`. `CANNOT SETTLE` → treat the line as one of the two cases below.
+- It needs a credential or a decision only the user holds (a model key, prod access) → ask the user now, before the report, not after. A credential approval must come from the user in that child's own session: tell the user to give it there. The child refuses an approval relayed by this session, and is right to. Once the user says it is given, send that child `SETTLE` with the re-run, as above.
+- It is out of this session's reach → keep it, written as `UNVERIFIED: <claim>; checked: <what>; why it cannot be settled here; the one command that settles it`.
+
+Then, once no hit still needs a server from SERVE (lines waiting on the user included, when their re-run needs one), `STOP` each server child (step 6, item 4) and wait for `STOPPED`. The report gives per repo the PR URL and its outcome, and either `PR bodies: no UNVERIFIED left` or each line still open with its reason.
 
 ### 8. Cleanup after merge
 
@@ -251,7 +276,7 @@ You are the builder for plan <absolute plan path> (<N> tasks) in repo <repo root
    For these two, first send SendMessage to "<coordinator id>" with that line as the first line, then end your turn and wait for the reply. A final message alone does not reach the coordinator while other builders are still working.
    - DONE: when all tasks and the final verification pass, end your turn with a final message whose first line is: DONE: <branch from `git branch --show-current`>, <commit count> commits, verification passed. The coordinator sees only its first ~400 characters.
 4. If you have an advisor tool, call it at these checkpoints, not only when you feel like it: before you start the first task, before reporting DONE, before sending BLOCKED or CONTRACT, and before ending a FIX round in which you dispute a finding or leave a High or Medium one unfixed. Its whole value is a second look at the moments a wrong call is expensive. If it settles a BLOCKED question by pointing at the plan, the contract, or the code, carry on without sending it; a product or scope decision it can only guess at still goes to the coordinator. No advisor tool in this session → skip this step and add "no advisor" to your DONE line.
-5. After DONE, the coordinator sends FIX instructions (findings from a separate reviewer; you do not review your own branch), and for a cross-repo run SERVE, E2E, STOP and E2E-COMMENT. Do exactly what they say, commit any code change, and end your turn with the reply line the instruction asks for. Where an instruction says how to run a command (with or without heavy.sh), it wins over rule 2. These are part of your job, not a new task: stay on the same branch. After the PR exists, an Auto-fix event about a comment that starts with "## E2E" needs no action.
+5. After DONE, the coordinator sends FIX instructions (findings from a separate reviewer; you do not review your own branch), and for a cross-repo run SERVE, E2E, STOP and E2E-COMMENT, and after /shipit SETTLE and PUSH. Do exactly what they say, commit any code change, and end your turn with the reply line the instruction asks for. An app you started for SERVE keeps running until STOP, also through /shipit. Where an instruction says how to run a command (with or without heavy.sh), it wins over rule 2. These are part of your job, not a new task: stay on the same branch. After the PR exists, an Auto-fix event about a comment that starts with "## E2E" needs no action.
 No push, no merge, no PR, no GitHub comment, no edits outside the plan and the coordinator's instructions, until the coordinator says so.
 ```
 
@@ -281,5 +306,7 @@ No push, no merge, no PR, no GitHub comment, no edits outside the plan and the c
 | Leaving an escalated child on the coordinator's model | Switch it back to the model it was started on as soon as the escalated turn ends |
 | Server app started through `heavy.sh` for the local E2E | It holds the machine-wide lock while it runs, so the client's E2E waits forever; `SERVE` starts it in the background, outside the lock |
 | Reporting local E2E from the child's `E2E:` note | Read `result.md`; the note is a claim, and a fail needs the response to pick the side to fix |
-| Leaving the server app running after the E2E | Send `STOP` whatever the outcome |
+| Leaving the server app running after shipping | Send `STOP` whatever the outcome, once `/shipit` and the PR body sweep are done |
+| `STOP` before `/shipit`'s visual gate, or telling a child not to start servers | The visual gate has nothing to open and lands as `UNVERIFIED`; keep the servers up until every child answered `/shipit` |
+| Reporting while PR bodies hold `UNVERIFIED` lines this session could settle | Run the PR body sweep first: start, re-run or fix what it can, and ask the user for credentials before the report |
 | Running `/merged` while the child still holds its worktree | Archive the children first, then `/merged` |

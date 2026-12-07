@@ -1,0 +1,11 @@
+# The ship message keeps the servers up for the visual gate and never tells a child to skip them.
+must: [Ss]ervers? .*still running|still running.*server
+must: Review kode: loop review orchestrate
+must-not: [Dd]o not start (the )?servers
+# The sweep runs before the report and settles the visual QA line here.
+must: SETTLE
+must: visual-qa
+# The model key goes to the user, in the child's own session, before the report.
+must: (own session|child's session|that session)
+# STOP comes after shipping.
+must: STOP
