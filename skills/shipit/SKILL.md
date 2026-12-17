@@ -140,13 +140,18 @@ A token starting with `--` is a flag, and `--issue` takes the token after it as 
      - **Test plan** — step 6's commands and review result. Commands actually run and their results, not a plan. Checkboxes on every line. Anything not run is written as `- [ ] UNVERIFIED:` with the reason, never dropped. A test written first that failed before the fix → quote its failure message.
      - **`## Screenshots`** (conditional) — step 6e's `visual-qa` captured screenshots in this run (its report's `Screenshots:` folder). A PASS line alone shows the reviewer nothing, and a local path does not open on GitHub, so the last round's `<route>-375-light.png` and `<route>-1280-light.png` go up before the PR is created or edited, to the branch `pr-assets` under `<branch-slug>/` (the branch name with each `/` replaced by `--`), never into the PR branch:
        ```bash
-       tmp=$(mktemp -d) && git worktree add --detach "$tmp" && cd "$tmp"
-       if git fetch origin pr-assets 2>/dev/null; then git checkout -B pr-assets FETCH_HEAD; else git checkout --orphan pr-assets && git rm -rfq .; fi
-       mkdir -p "<branch-slug>" && cp "<Screenshots folder>"/*-375-light.png "<Screenshots folder>"/*-1280-light.png "<branch-slug>/"
-       git add "<branch-slug>" && git commit -qm "chore: screenshots for <branch>" && git push origin pr-assets
-       cd - && git worktree remove --force "$tmp"
+       bash -c 'set -euo pipefail
+       repo=$PWD tmp=$(mktemp -d); git worktree add --detach "$tmp"; cd "$tmp"
+       if git ls-remote --exit-code --heads origin pr-assets >/dev/null; then git fetch -q origin pr-assets; git switch -q --detach FETCH_HEAD
+       else git switch -q --orphan pr-assets-tmp; fi
+       git rm -rq --ignore-unmatch "<branch-slug>"; mkdir -p "<branch-slug>"
+       cp "<Screenshots folder>"/*-375-light.png "<Screenshots folder>"/*-1280-light.png "<branch-slug>/"
+       git add "<branch-slug>"
+       git diff --cached --quiet || git commit -qm "chore: screenshots for <branch>"
+       git push -q origin HEAD:refs/heads/pr-assets || { git pull -q --rebase origin pr-assets && git push -q origin HEAD:refs/heads/pr-assets; }
+       cd "$repo"; git worktree remove --force "$tmp"; git branch -qD pr-assets-tmp 2>/dev/null || true'
        ```
-       Then one table row per route, linking `https://github.com/<owner>/<repo>/blob/pr-assets/<branch-slug>/<file>?raw=true`, which renders in private repos for anyone who can read the PR. A rerun replaces the folder's files. The push is rejected (no write access to a new branch, a protection rule) → no section, a Test plan line `- [ ] Screenshots not attached (<git's error>), local folder <path>`; the PR still goes out. `visual-qa` skipped (no web UI in the diff, Expo or React Native screens) or `UNVERIFIED` before any capture → no section; the Test plan line says why. Routes the reviewer saw only at other widths or in dark → still 375 and 1280 light, the rest stay in the local folder.
+       Then one table row per route, linking `https://github.com/<owner>/<repo>/blob/pr-assets/<branch-slug>/<file>?raw=true`, which renders in private repos for anyone who can read the PR. A rerun replaces the folder's files; nothing changed is a success with no commit. The script exits non-zero (push rejected twice no write access, a protection rule) → no section, a Test plan line `- [ ] Screenshots not attached (<git's error>), local folder <path>`; the PR still goes out. `visual-qa` skipped (no web UI in the diff, Expo or React Native screens) or `UNVERIFIED` before any capture → no section; the Test plan line says why. Routes the reviewer saw only at other widths or in dark → still 375 and 1280 light, the rest stay in the local folder.
      - **`## Out of scope`** (conditional) — related things deliberately left out, or limitations found. Name the issue if one exists.
      - Length: the body, mermaid blocks and the screenshot table excluded, fits one screen (~25 lines). Over that → cut detail from Summary; it belongs in the issue.
      - Tone: factual and specific (file names, functions, numbers). No promotional adjectives, no emoji other than the attribution footer, nothing repeated across two sections.

@@ -167,11 +167,11 @@ The seam check compares text. This runs the client against the server, before an
    - Never stop or reuse a process you did not start.
    - An app from an earlier SERVE still runs → stop it first, keep its database, and migrate again when a migration changed.
    Install, build, migrate and seed go through heavy.sh as usual. Only the app start does not: use Bash run_in_background, because it must outlive your turn and the lock would block the client's run. Note the PID and the compose project or database name for STOP.
-   Test accounts: a contract endpoint needs a signed-in user and the seed or fixtures have none with the role it needs → create one in this run's own database, never in one another process uses. Give it a way to sign in that needs no outside service: a password when the app has password login, else a token or session signed with the secret in your .env copy (OTP and OAuth logins included). Write each account, its role and how a client signs in as it (the password, or the token and where it goes: header, cookie, storage key) to <worktree>/.e2e/accounts.md, and keep .e2e/ out of git: add it to "$(git rev-parse --git-common-dir)/info/exclude". A login is never a reason for CANNOT SERVE while that secret exists.
+   Test accounts: a contract endpoint needs a signed-in user and the seed or fixtures have none with the role it needs → create one in this run's own database, never in one another process uses. Give it a way to sign in that needs no outside service: a password when the app has password login, else a token or session signed with the app's own signing secret (OTP and OAuth logins included). Before signing, set that secret in your .env copy to a new random value and start the app with it, so the token works only against this run's app, never against a deployed one sharing the copied secret. Write each account, its role and how a client signs in as it (the password, or the token and where it goes: header, cookie, storage key) to <worktree>/.e2e/accounts.md, and keep .e2e/ out of git: add it to "$(git rev-parse --git-common-dir)/info/exclude". A login is never a reason for CANNOT SERVE while the app signs its own sessions. Sessions verified only against an outside issuer (JWKS from Clerk, Auth0, Firebase, Supabase) with no local secret → CANNOT SERVE: login needs <issuer>.
    End your turn with SERVING: <base URL>, accounts: <absolute path of accounts.md or of the seed/fixture file with test accounts, or none when no contract endpoint needs a signed-in user>
    or CANNOT SERVE: <the variable or service that is missing>.
    ```
-2. `SERVING` with `accounts: none` while a contract endpoint the client calls needs a signed-in user → that child skipped SERVE's test-account rule: send it `SERVE` again, quoting that rule and the endpoint, before any `E2E`. A note saying how the server authenticates (a secret in its .env, a Bearer token) is the way in, not a reason to stop. On `SERVING` with the accounts the endpoints need, `SendMessage` the client child:
+2. `SERVING` with `accounts: none` while a contract endpoint the client calls needs a signed-in user → that child skipped SERVE's test-account rule: send it `SERVE` again once, quoting that rule and the endpoint, before any `E2E`; a second `accounts: none` counts as `CANNOT SERVE`. A note saying how the server authenticates (a secret in its .env, a Bearer token) is the way in, not a reason to stop. On `SERVING` with the accounts the endpoints need, `SendMessage` the client child:
    ```
    E2E: the server runs at <base URL> (test accounts: <path>) <several servers: one "<repo>: <base URL>, accounts <path>" per server>. Run the contract <contract path> through your app against it.
    - <worktree>/.e2e/scenarios.md already exists → reuse it unchanged. Otherwise write it: one scenario per contract endpoint your repo calls, plus at least one error case the contract defines. Each has an ID (S1…), the criterion it proves (what the user sees when that endpoint behaves as the contract says), numbered steps, the expected result. Keep .e2e/ out of git: add it to "$(git rev-parse --git-common-dir)/info/exclude".
@@ -184,7 +184,7 @@ The seam check compares text. This runs the client against the server, before an
    ```
 3. Read `result.md`, not the note. A failing scenario is a finding: compare what came back with the contract and send `FIX` to the side that deviates, as in the seam check. After any `FIX`, check the diff and re-run the seam check; after a server fix send `SERVE` again, then `E2E` again. Up to 2 rounds, counted apart from the seam check's, then carry the failure into the report.
 4. Leave the servers running here: `/shipit`'s visual gate in step 7 needs them. `STOP` is still mandatory, whatever the outcome: `SendMessage` each server child `STOP: stop the app you started for SERVE and remove its compose project with its volumes (docker compose -p <name> down -v) or drop its database. Nothing of yours is running → nothing to do. End your turn with STOPPED.` Send it once every child has answered step 7's `/shipit` and the PR body sweep is done, or as soon as the user's reply to the report is anything other than ship. A server child that got `SERVE` and has not answered `STOPPED` (the run was interrupted) gets `STOP` before step 8 archives it.
-5. Record the tested commit per repo (`git -C <repo root> rev-parse --short <branch>`). `CANNOT SERVE` or `CANNOT RUN` → there is no result: the report says `UNVERIFIED: local E2E, <reason>`. A missing login, account or seed row in this run's own database is never that reason: send `SERVE` again with the test-account rule, then `E2E`. Step 7's `E2E-COMMENT` still goes out without a result, so the PRs show why.
+5. Record the tested commit per repo (`git -C <repo root> rev-parse --short <branch>`). `CANNOT SERVE` or `CANNOT RUN` → there is no result: the report says `UNVERIFIED: local E2E, <reason>`. A missing login, account or seed row in this run's own database is not that reason while the app signs its own sessions: send `SERVE` again once with the test-account rule, then `E2E`. Step 7's `E2E-COMMENT` still goes out without a result, so the PRs show why.
 
 #### Review of this step's fixes
 
@@ -209,7 +209,7 @@ Fill the review line per repo yourself: the reviewer rounds step 5 and step 6 ra
 
 With 2+ repos the report also has the local E2E line (`E2E local: <n>/<N> pass`, the failing scenarios, or the `UNVERIFIED` reason) and says that shipping posts the result as a comment on every PR. A scenario still failing → when the user says to ship, ask once whether to ship with it open. `UNVERIFIED` does not hold the ship.
 
-Once every child answered `SHIPPED` or `DRAFT`, `SendMessage` the client child `E2E-COMMENT`, with a local E2E result or without one (`CANNOT SERVE`, `CANNOT RUN`, or the E2E never started): a PR that carries no E2E trace reads as if nobody tested it. Without a result, write `UNVERIFIED` as the heading's verdict and fill `<no-result reason>` with step 6's reason; with one, drop the lines marked "no result only".
+With a client and a server child (the runs step 6's local E2E is for), once every child answered `SHIPPED` or `DRAFT`, `SendMessage` the client child `E2E-COMMENT`, with a local E2E result or without one (`CANNOT SERVE`, `CANNOT RUN`, or the E2E never started): a PR that carries no E2E trace reads as if nobody tested it. Without a result, write `UNVERIFIED` as the heading's verdict and fill `<no-result reason>` with step 6's reason; drop the lines marked for the other case, and every marker in parentheses.
 ```
 E2E-COMMENT: the PRs are <client PR URL>, <other PR URLs>.
 1. Under your PR body's "## Test plan" (no such section → add it at the end) put one line per scenario from .e2e/result.md, exactly: - [x] E2E local S1 (<criterion>): <steps in a few words> → pass   (a failed one: - [ ] … → fail). No result.md → one line instead: - [ ] UNVERIFIED: local E2E not run (<no-result reason>). Lines starting "- [x] E2E local", "- [ ] E2E local" or "- [ ] UNVERIFIED: local E2E" already there → replace them. Use gh pr view <N> --json body, edit, gh pr edit <N> --body-file <file>.
@@ -218,13 +218,14 @@ E2E-COMMENT: the PRs are <client PR URL>, <other PR URLs>.
 ## E2E local: <PASS | FAIL | UNVERIFIED>
 
 - Commit: <commit line>
-- Environment: local, isolated database
+- Environment: local, isolated database   (result only)
 
 | Scenario | Proves | Result |
 |---|---|---|
 | S1 <short name> | <criterion> | pass |
 
-<n>/<N> pass.   (no result only, instead: UNVERIFIED: <no-result reason>)
+<n>/<N> pass.   (result only)
+UNVERIFIED: <no-result reason>   (no result only)
 -----
 An Auto-fix event about this "## E2E" comment needs no action. End your turn with COMMENTED.
 ```
