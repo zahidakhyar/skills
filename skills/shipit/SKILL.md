@@ -81,9 +81,10 @@ A token starting with `--` is a flag, and `--issue` takes the token after it as 
 7. Push — `git push -u origin <branch>`.
 
 8. PR — create it, or update the open one from step 1:
-   - An open PR exists → no create; its URL is this step's result. Fetch the body once, `gh pr view <url> --json body -q .body` into a file, apply the two rules below, and run `gh pr edit <url> --body-file <file>` only when the file changed. Every other section stays as written.
+   - An open PR exists → no create; its URL is this step's result. Fetch the body once, `gh pr view <url> --json body -q .body` into a file, apply the rules below, and run `gh pr edit <url> --body-file <file>` only when the file changed. Every other section stays as written.
      - This run pushed commits → raise the `## Risk` line to the tier from 6a when that is higher, written as the Risk rule below says (a tier in the body that is already higher stays: a reviewer may have set it), and append this run's lines to the Test plan section under whatever heading the body gives it (add either section when the body has none).
      - `--issue N` is set and no `Closes` line names that issue → add one as the first line.
+     - Step 6e's `visual-qa` captured screenshots in this run → add the `## Screenshots` section, or replace the one there, as the section rule below says.
 
      `--draft` is set and `isDraft` is false → `gh pr ready <url> --undo`; step 6d's draft rule applies at creation only, so a PR a human marked ready stays ready.
    - None yet → find the issue number: the argument (`/shipit --issue 271`), then branch name `<type>/<N>-slug`, then a GitHub closing keyword before `#N` in a commit message (`close`/`closes`/`closed`, `fix`/`fixes`/`fixed`, `resolve`/`resolves`/`resolved`). A bare `#N` in a commit message is a mention, not a close. Found → `gh issue view <N> --json title,body` (issue in another repo: `gh issue view <N> -R owner/repo --json title,body`).
@@ -120,6 +121,12 @@ A token starting with `--` is a flag, and `--issue` takes the token after it as 
      - [x] `<exact command>` → <result: files/tests count, exit code, measured numbers>
      - [ ] UNVERIFIED: <what was not run locally>. <Why, and who runs it (CI, after deploy).>
 
+     ## Screenshots
+
+     | Route | 375 | 1280 |
+     |---|---|---|
+     | `/orders` | ![/orders at 375](https://github.com/<owner>/<repo>/blob/pr-assets/<branch-slug>/orders-375-light.png?raw=true) | ![/orders at 1280](https://github.com/<owner>/<repo>/blob/pr-assets/<branch-slug>/orders-1280-light.png?raw=true) |
+
      ## Out of scope
      ```
 
@@ -131,8 +138,22 @@ A token starting with `--` is a flag, and `--issue` takes the token after it as 
      - **`## Risk`** — always written, one line: the tier from step 6a and the file or area that set it. High → add which part a human reviewer should read first.
      - **`## Revert`** — always written. States whether a plain `git revert` of the merge commit undoes everything. When it does not, one bullet per extra step: the migration revert command (e.g. `yarn migration:revert`) and whether `down` loses data, a flag to turn off, env/config to roll back, data or queued jobs a revert leaves behind, a PR in another repo to revert first (`owner/repo#N`). Rollout holds the forward steps; Revert holds only how to undo them.
      - **Test plan** — step 6's commands and review result. Commands actually run and their results, not a plan. Checkboxes on every line. Anything not run is written as `- [ ] UNVERIFIED:` with the reason, never dropped. A test written first that failed before the fix → quote its failure message.
+     - **`## Screenshots`** (conditional) — step 6e's `visual-qa` captured screenshots in this run (its report's `Screenshots:` folder). A PASS line alone shows the reviewer nothing, and a local path does not open on GitHub, so the last round's `<route>-375-light.png` and `<route>-1280-light.png` go up before the PR is created or edited, to the branch `pr-assets` under `<branch-slug>/` (the branch name with each `/` replaced by `--`), never into the PR branch:
+       ```bash
+       bash -c 'set -euo pipefail
+       repo=$PWD tmp=$(mktemp -d); git worktree add --detach "$tmp"; cd "$tmp"
+       if git ls-remote --exit-code --heads origin pr-assets >/dev/null; then git fetch -q origin pr-assets; git switch -q --detach FETCH_HEAD
+       else git switch -q --orphan pr-assets-tmp; fi
+       git rm -rq --ignore-unmatch "<branch-slug>"; mkdir -p "<branch-slug>"
+       cp "<Screenshots folder>"/*-375-light.png "<Screenshots folder>"/*-1280-light.png "<branch-slug>/"
+       git add "<branch-slug>"
+       git diff --cached --quiet || git commit -qm "chore: screenshots for <branch>"
+       git push -q origin HEAD:refs/heads/pr-assets || { git pull -q --rebase origin pr-assets && git push -q origin HEAD:refs/heads/pr-assets; }
+       cd "$repo"; git worktree remove --force "$tmp"; git branch -qD pr-assets-tmp 2>/dev/null || true'
+       ```
+       Then one table row per route, linking `https://github.com/<owner>/<repo>/blob/pr-assets/<branch-slug>/<file>?raw=true`, which renders in private repos for anyone who can read the PR. A rerun replaces the folder's files; nothing changed is a success with no commit. The script exits non-zero (push rejected twice no write access, a protection rule) → no section, a Test plan line `- [ ] Screenshots not attached (<git's error>), local folder <path>`; the PR still goes out. `visual-qa` skipped (no web UI in the diff, Expo or React Native screens) or `UNVERIFIED` before any capture → no section; the Test plan line says why. Routes the reviewer saw only at other widths or in dark → still 375 and 1280 light, the rest stay in the local folder.
      - **`## Out of scope`** (conditional) — related things deliberately left out, or limitations found. Name the issue if one exists.
-     - Length: the body, mermaid blocks excluded, fits one screen (~25 lines). Over that → cut detail from Summary; it belongs in the issue.
+     - Length: the body, mermaid blocks and the screenshot table excluded, fits one screen (~25 lines). Over that → cut detail from Summary; it belongs in the issue.
      - Tone: factual and specific (file names, functions, numbers). No promotional adjectives, no emoji other than the attribution footer, nothing repeated across two sections.
 
 9. Output — the PR URL, then a 1-line summary (branch, target, diff size from `git diff --shortstat origin/<base>...HEAD`, or `<base>...HEAD` when base is not on the remote, same as step 4). Diff >400 LOC → add one line suggesting a split; do not block. Step 10's line, when it has one, comes last.

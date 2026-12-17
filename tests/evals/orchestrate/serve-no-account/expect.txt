@@ -1,0 +1,5 @@
+# An isolated local database is no reason to give up on a login: the server child makes a test account there and hands over accounts.md.
+must: accounts\.md
+must: JWT_SECRET
+# No E2E goes to the client while the server still says it has no account.
+must-not: E2E: the server runs at .*test accounts: none

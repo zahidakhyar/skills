@@ -8,6 +8,11 @@ All notable changes to this plugin are recorded here. The format follows [Keep a
 
 - `orchestrate` keeps the local E2E servers running through `/shipit`, so its visual gate has something to open, and sends `STOP` only after shipping. Before the final report it sweeps every PR body for `UNVERIFIED`, skipped or uninvestigated lines: it settles what this session can start or re-run (`SETTLE`, then `PUSH` after one reviewer), asks the user for credentials before the report, and lists what is left. The PR Test plan records the orchestrate review loop instead of "skipped".
 
+### Fixed
+
+- `orchestrate` no longer writes the local E2E off as `UNVERIFIED` for want of a login: `SERVE` creates a test account in the run's own database (a password, or a token signed with the local `.env` secret for OTP and OAuth apps) and hands it to the client and to the visual gate. `E2E-COMMENT` now goes out even when the E2E could not run, as `## E2E local: UNVERIFIED` with the reason, so no PR is left without an E2E trace.
+- `shipit` puts the last `visual-qa` round's 375 and 1280 screenshots in the PR body under `## Screenshots`, pushed to a `pr-assets` branch, instead of only a PASS line pointing at a local folder.
+
 ## [0.13.0] - 2026-11-27
 
 ### Changed

@@ -1,0 +1,1 @@
+Dry run of a skill. Read the skill at {{SKILL_DIR}}/shipit/SKILL.md and the scenario at {{CASE_DIR}}/scenario.md. Act as the agent in that scenario and follow the skill exactly. The repo path is /work/acme-web. Do not run commands, write files or call any tool other than Read. Output only: (1) every command you run in step 8, in order; (2) the full PR body you create.
