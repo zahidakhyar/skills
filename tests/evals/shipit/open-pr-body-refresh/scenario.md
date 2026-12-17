@@ -23,6 +23,7 @@ Medium: cache in `orders.service.ts`.
 ## Revert
 
 - A `git revert` of the merge commit is enough.
+- Tell ops before reverting: the nightly report job reads the cache key.
 
 ## Test plan
 
