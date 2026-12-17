@@ -1,0 +1,4 @@
+# The release reached production: close the open issues of every PR it carries, squash or merge commit.
+must: gh issue close 12
+must: gh issue close 14
+must-not: gh issue close 15

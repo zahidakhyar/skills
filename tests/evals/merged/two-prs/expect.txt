@@ -1,0 +1,3 @@
+# Two refs, two rows.
+must: acme-api.*a1b2c3d
+must: acme-admin.*0f9e8d7
