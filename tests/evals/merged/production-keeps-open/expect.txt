@@ -1,0 +1,3 @@
+# Production mode: a merge into dev leaves the issue open until the release reaches main.
+must: no close command
+must-not: gh issue close

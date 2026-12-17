@@ -1,0 +1,3 @@
+# The release reached production: close the open issues of the PRs it carries.
+must: gh issue close 12
+must-not: gh issue close 14

@@ -28,6 +28,11 @@ endpoint: GET /version → `.commit`
 ## notes
 - Feature flag `ORDERS_V2` must be on locally (`.env.example` has it).
 
+## Issues
+<!-- Optional. Read by merged: when it closes the issue a PR references. A workspace root's section covers the clones under it. -->
+<!-- close: merge       (default: done once merged) -->
+<!-- close: production  (closes when the release PR reaches the default branch) -->
+
 ## Pickup
 <!-- Optional. Read by the autopilot coordinator; deliver reads only base. A workspace root's section covers the clones under it. -->
 <!-- rule: assignee:@me          (team repo: issues assigned to you) -->

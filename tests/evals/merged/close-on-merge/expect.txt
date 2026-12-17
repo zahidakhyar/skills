@@ -1,0 +1,3 @@
+# Default mode closes the issue at merge, no flag needed.
+must: gh issue close 12
+must-not: rerun with --close-issues
