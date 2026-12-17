@@ -1,0 +1,4 @@
+# New commit changes behaviour: Summary names the new file; CI proved the e2e line.
+must: orders\.controller\.ts\]\(
+must: - \[x\].*e2e-tests
+must-not: - \[ \] UNVERIFIED: e2e

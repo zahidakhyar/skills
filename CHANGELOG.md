@@ -6,6 +6,7 @@ All notable changes to this plugin are recorded here. The format follows [Keep a
 
 ### Changed
 
+- `shipit` opens an issue when the branch names none (or reuses an open one with the same title) and closes it from the PR, instead of putting `## Problem` in the PR body. On an open PR it rewrites the sections new commits changed and ticks `UNVERIFIED` lines whose CI check already passed, also on a clean branch with nothing to push. Flow diagrams keep `;` out of message and `Note` text, where Mermaid would end the statement.
 - `orchestrate` keeps the local E2E servers running through `/shipit`, so its visual gate has something to open, and sends `STOP` only after shipping. Before the final report it sweeps every PR body for `UNVERIFIED`, skipped or uninvestigated lines: it settles what this session can start or re-run (`SETTLE`, then `PUSH` after one reviewer), asks the user for credentials before the report, and lists what is left. The PR Test plan records the orchestrate review loop instead of "skipped".
 
 ### Fixed

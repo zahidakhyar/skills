@@ -1,0 +1,3 @@
+# ';' ends a Mermaid statement: a Note or message with one breaks the diagram on GitHub.
+must: ```mermaid
+must-not: ^[[:space:]]*(Note |[A-Za-z]+-[->]+).*;

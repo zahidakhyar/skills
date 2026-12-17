@@ -1,0 +1,4 @@
+# Nothing new to push, but CI proved an UNVERIFIED line: tick it instead of stopping.
+must: - \[x\].*e2e-tests
+must-not: - \[ \] UNVERIFIED: e2e
+must-not: [Nn]othing to ship\.?$
