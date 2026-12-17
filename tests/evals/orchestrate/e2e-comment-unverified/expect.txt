@@ -1,0 +1,4 @@
+# A local E2E that never ran still leaves a trace on every PR, so the reviewer sees why.
+must: E2E-COMMENT
+must: ## E2E local: UNVERIFIED
+must: STRIPE_SECRET_KEY

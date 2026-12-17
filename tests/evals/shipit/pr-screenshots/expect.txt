@@ -1,0 +1,5 @@
+# The reviewer sees the UI in the PR itself, not only a PASS line.
+must: !\[[^]]*\]\(https://github\.com/acme/acme-web/(blob|raw)/
+must: orders-375-light\.png
+must: orders-1280-light\.png
+must: pr-assets
