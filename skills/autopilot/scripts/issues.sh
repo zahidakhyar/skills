@@ -13,7 +13,8 @@
 #   rule: assignee:@me        issues assigned to the gh user
 #   rule: label:<name>        issues carrying that label
 #   base: <branch>            optional, passed through
-# Issues an open PR closes or mentions as "#N" (any base branch) are dropped.
+# Issues an open or merged PR closes or mentions as "#N" (any base branch) are
+# dropped: a merged PR's issue can stay open on purpose until a release.
 #
 # Prints one JSON array of {repo, number, title, url, clone, rule, base}.
 # Clones are matched by their origin remote; worktrees (.git file) never count.
@@ -94,6 +95,12 @@ find "$root" -maxdepth 6 \( -name node_modules -o -name .worktrees -o -name work
         --json body,closingIssuesReferences </dev/null)"; then
         echo "warning: $repo: gh pr list failed, issues with an open PR may be listed" >&2
         prs='[]'
+      fi
+      if merged="$(gh pr list -R "$repo" --state merged --limit 100 \
+        --json body,closingIssuesReferences </dev/null)"; then
+        prs="$(jq -c --argjson m "$merged" '. + $m' <<<"$prs")"
+      else
+        echo "warning: $repo: gh pr list --state merged failed, issues of merged PRs may be listed" >&2
       fi
 
       jq -c --arg repo "$repo" --arg clone "$dir" --arg rule "$rule" --arg base "$base" \

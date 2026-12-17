@@ -32,8 +32,9 @@ case "\$*" in
   "issue list -R o/a "*"--assignee @me"*)
     echo '[{"number":1,"title":"one","url":"u1"},{"number":2,"title":"two","url":"u2"}]' ;;
   "issue list -R o/b "*"--label ready-for-agent"*)
-    echo '[{"number":5,"title":"five","url":"u5"}]' ;;
+    echo '[{"number":5,"title":"five","url":"u5"},{"number":6,"title":"six","url":"u6"}]' ;;
   "pr list -R o/a "*) echo '[{"body":"Fixes #2 on dev","closingIssuesReferences":[]},{"body":"","closingIssuesReferences":[{"number":1,"repository":{"name":"other","owner":{"login":"x"}}}]}]' ;;
+  "pr list -R o/b --state merged"*) echo '[{"body":"Closes #6","closingIssuesReferences":[]}]' ;;
   "pr list -R o/b "*) echo '[{"body":"see #50 and #5x","closingIssuesReferences":[]}]' ;;
   "issue list -R o/u "*"--label ready-for-agent"*) echo '[{"number":7,"title":"umbrella","url":"u7"}]' ;;
   "issue list -R o/s1 "*"--label ready-for-agent"*) echo '[{"number":11,"title":"s1","url":"u11"}]' ;;

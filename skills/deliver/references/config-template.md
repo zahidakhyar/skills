@@ -31,7 +31,7 @@ endpoint: GET /version → `.commit`
 ## Issues
 <!-- Optional. Read by merged: when it closes the issue a PR references. A workspace root's section covers the clones under it. -->
 <!-- close: merge       (default: done once merged) -->
-<!-- close: production  (closes when the release PR reaches the default branch) -->
+<!-- close: production  (closes when the release PR reaches the default branch; name another: close: production main) -->
 
 ## Pickup
 <!-- Optional. Read by the autopilot coordinator; deliver reads only base. A workspace root's section covers the clones under it. -->

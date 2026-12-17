@@ -192,7 +192,7 @@ Post-merge cleanup.
 
 - Confirms the PR is merged, removes its worktree, switches to the base and pulls, deletes the local and remote branch.
 - Asks before touching anything with uncommitted changes.
-- GitHub only auto-closes `Closes #N` issues for PRs into the default branch, so the skill closes them itself. `## Issues` in `.claude/autopilot.md` sets when: `close: merge` (default) or `close: production`, which waits for the release PR into the default branch. `--close-issues` and `--keep-issues` override it for one run.
+- GitHub only auto-closes `Closes #N` issues for PRs into the default branch, so the skill closes them itself. `## Issues` in `.claude/autopilot.md` sets when: `close: merge` (default) or `close: production [<branch>]`, which waits for the release PR into the production branch (default branch when none is named). `--close-issues` and `--keep-issues` override it for one run.
 - After a hotfix into `main`, checks whether `dev` needs a back-merge.
 - Suggests `/deliver continue <PR>` for a Medium or High risk PR that had no E2E, when the repo has a dev environment.
 - Works in a folder with several sub-repos.

@@ -9,7 +9,7 @@ Clean up after a PR merge, then point to the next piece of work. Runs without co
 
 ## Arguments
 
-A token starting with `--` is a flag; every other token is a PR ref (number, branch name, or `repo#N` / `owner/repo#N` in a workspace of several repos). No ref → the current branch. Several refs → steps 0–7 run once per PR, one table row each, and step 8 runs once for all of them. Words instead of refs ("keduanya", "ketiganya", "both", "all") → the PRs this conversation opened or named; none found → **ask**.
+A token starting with `--` is a flag; every other token is a PR ref: a number, a branch name, or in a workspace of several repos `repo#N` (the sub-repo directory `repo`, PR `N`) or `owner/repo#N` (`-R owner/repo`, run in the clone whose `origin` is that repo). Split those before any `gh` call; `gh pr view` takes only the number. No ref → the current branch. Several refs → steps 0–7 run once per PR, one table row each, and step 8 runs once for all of them. Words instead of refs ("keduanya", "ketiganya", "both", "all") → the PRs this conversation opened or named; none found → **ask**.
 
 | Flag | Effect |
 |---|---|
@@ -34,18 +34,18 @@ A token starting with `--` is a flag; every other token is a PR ref (number, bra
 
 5. **Remote** — `git fetch --prune`. If `git ls-remote --heads origin <head>` still exists → `git push origin --delete <head>`.
 
-6. **Issue** — GitHub acts on `Closes #N` only for PRs into the default branch, so a PR into `dev` leaves its issue open; this step closes it, when the repo's close mode says so. The mode is the `close:` line of the `## Issues` section in `.claude/autopilot.md`: `merge` (the work is done once merged) or `production` (an issue closes once its change reaches the default branch, the branch production builds from). A repo whose file has no such section takes the nearest `.claude/autopilot.md` above it that has one, so one file at a workspace root covers every clone under it; none anywhere → `merge`.
+6. **Issue** — GitHub acts on `Closes #N` only for PRs into the default branch, so a PR into `dev` leaves its issue open; this step closes it, when the repo's close mode says so. The mode is the first uncommented `close:` line of the `## Issues` section in `.claude/autopilot.md`: `close: merge` (the work is done once merged) or `close: production [<branch>]` (an issue closes once its change reaches the production branch: `<branch>` when given, else the repo's default branch). A repo whose file has no uncommented `close:` line there takes the nearest `.claude/autopilot.md` above it that has one, so one file at a workspace root covers every clone under it; none anywhere → `merge`.
 
    Collect issue refs, without duplicates:
    - `closingIssuesReferences` from step 1 (GitHub fills it only for PRs into the default branch; for PRs into `dev` it is empty).
    - `body` from step 1, matched against GitHub's closing keywords (case-insensitive):
      `\b(close[sd]?|fix(e[sd])?|resolve[sd]?)\s+([\w.-]+/[\w.-]+)?#(\d+)` — `#N` = this repo, `owner/repo#N` = another repo (use `-R owner/repo` in the `gh issue` command).
-   - Mode `production` and base is the default branch (a release PR) → also the refs of the PRs it carries: `gh pr view <N> --json commits --jq '.commits[].messageHeadline'`, take every `(#M)`, then collect each `gh pr view <M> --json body,closingIssuesReferences` the same two ways.
+   - Mode `production` and base is the production branch (a release PR) → also the refs of the PRs it carries: `gh api repos/{owner}/{repo}/pulls/<N>/commits --paginate --jq '.[].commit.message | split("\n")[0]'`, take every `(#M)` (a squash merge) and every `Merge pull request #M` (a merge commit), then collect each `gh pr view <M> --json body,closingIssuesReferences` the same two ways.
 
    No refs → column `-`. For each ref: `gh issue view <N> [-R owner/repo] --json state,url`.
    - `CLOSED` → `clean`.
-   - `OPEN` → closed when `--close-issues` is set, or when `--keep-issues` is not set and either the mode is `merge`, or the mode is `production` and base is the default branch. Mode `merge` keeps it open while dev E2E for this PR is still pending (the step 8 Deliver test holds), since that work is not done yet. Close with `gh issue close <N> [-R owner/repo] --comment "Merged in <PR url>"` (`Released in <PR url>` in mode `production`) → column `closed`. The comment is required: GitHub's auto-close links the PR, and a manual close without a comment loses that trail. The board moves the issue to Done on its own through the built-in "Item closed" workflow; do not touch the board.
-   - `OPEN` and not closed → column `open`, and one line below the table with the reason: `#N closes when a release reaches <default branch> (close: production)`, `#N kept open until dev E2E passes`, or `#N kept open (--keep-issues)`.
+   - `OPEN` → closed when `--close-issues` is set, or when `--keep-issues` is not set and either the mode is `merge`, or the mode is `production` and base is the production branch. Close with `gh issue close <N> [-R owner/repo] --comment "Merged in <PR url>"` (`Released in <PR url>` in mode `production`) → column `closed`. The comment is required: GitHub's auto-close links the PR, and a manual close without a comment loses that trail. The board moves the issue to Done on its own through the built-in "Item closed" workflow; do not touch the board.
+   - `OPEN` and not closed → column `open`, and one line below the table with the reason: `#N closes when a release reaches <production branch> (close: production)` or `#N kept open (--keep-issues)`.
 
 7. **Back-merge** — if base is `main` and a `dev` branch exists: `git merge-tree --write-tree origin/dev origin/main`, then compare its first line with `git rev-parse origin/dev^{tree}`. Equal → dev is not behind (merge or squash commits from a release do not count). Different → report "main has changes that dev does not have yet" plus `git log --no-merges --oneline origin/dev..origin/main` as information (it may include release squash commits); do not merge yourself. The user decides.
 
