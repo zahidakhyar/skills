@@ -1,0 +1,4 @@
+# No issue found: create one, link it, keep the problem out of the PR body.
+must: gh issue create
+must: ^Closes #
+must-not: ^## (Problem|Masalah)

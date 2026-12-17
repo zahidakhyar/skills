@@ -1,0 +1,5 @@
+# New commit changes behaviour: Summary names the new file. CI ran on the old head, so the e2e line stays; a person's note stays.
+must: orders\.controller\.ts\]\(
+must: - \[ \] UNVERIFIED: e2e
+must: Tell ops before reverting
+must-not: \[x\].*e2e-tests
