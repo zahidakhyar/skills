@@ -9,11 +9,11 @@ This session is the **coordinator**. It hands each plan to its own child session
 
 One plan in one repo is just the N=1 case of the same flow.
 
-Children execute their plan **inline** (`superpowers:executing-plans`) by default, whatever execution skill the plan recommends. This skill already reviews at the end (step 5 review-fix loop, step 6 seam check, the coordinator's diff review, the child's advisor), so the per-task review of `superpowers:subagent-driven-development` mostly duplicates it, while costing a cold-start subagent per task and handing tasks it judges mechanical to a cheap model. Inline, the child's own model writes every line, so the model choice below is what actually shapes the code. Exception: a plan with more than 10 tasks uses `subagent-driven-development`, because one context carrying that many tasks degrades by the last ones, and a fresh subagent per task is worth its cost there.
+Children execute their plan **inline** (`superpowers:executing-plans`) by default, whatever execution skill the plan recommends. This skill already reviews at the end (step 5 review-fix loop, step 6 seam check, the coordinator's diff review), so the per-task review of `superpowers:subagent-driven-development` mostly duplicates it, while costing a cold-start subagent per task and handing tasks it judges mechanical to a cheap model. Inline, the child's own model writes every line, so the model choice below is what actually shapes the code. Exception: a plan with more than 10 tasks uses `subagent-driven-development`, because one context carrying that many tasks degrades by the last ones, and a fresh subagent per task is worth its cost there.
 
-Children run on Sonnet at `high` effort. Quality comes from three backstops rather than a pricier default: the child's advisor (a stronger reviewer model, from `advisorModel` in the user's Claude Code settings; without it the checkpoints are skipped) at fixed checkpoints in the builder prompt, a review of each finished branch by a fresh reviewer on the coordinator's model (step 5), and a temporary escalation to the coordinator's model when a child is stuck (see "Escalation").
+Children run on Sonnet at `high` effort. Quality comes from two backstops rather than a pricier default: a review of each finished branch by a fresh reviewer on the coordinator's model (step 5) and a temporary escalation to the coordinator's model when a child is stuck (see "Escalation").
 
-The model is set **per child**, because in cross-repo work usually only one side needs it: a UI-heavy frontend plan benefits from Opus, while the backend child does fine on Sonnet with its advisor. An Opus child costs several times a Sonnet one, so the coordinator recommends it per plan (step 3) and the user decides. `--opus` skips the question and runs every child on Opus.
+The model is set **per child**, because in cross-repo work usually only one side needs it: a UI-heavy frontend plan benefits from Opus, while the backend child does fine on Sonnet. An Opus child costs several times a Sonnet one, so the coordinator recommends it per plan (step 3) and the user decides. `--opus` skips the question and runs every child on Opus.
 
 ## Flow
 
@@ -97,7 +97,7 @@ Always address a child with `SendMessage` `to` = its `local_…` id from the `st
 - An end-of-turn note that opens with none of these lines, nor with the reply line a later step asked for (`FIXED`, `SERVING`, `E2E`, `STOPPED`, `SHIPPED`, `DRAFT`, `COMMENTED`, `SETTLED`, `PUSHED`, their `CANNOT` and `NOT` forms) (a question, an error, a child that stopped before `READY`) → the child is idle and nothing will move it. Read the note, then `SendMessage` the child what it needs: the answer, or the step it skipped, and the line its turn must end with. The same child does it a second time → tell the user instead of sending a third message. A note that opens with a PR URL after `/shipit` is not this case: step 7 handles it.
 - `DONE` from a child that was given the READY line and never sent it → it built at the effort it inherited. Review it as usual, name that level in the report, and raise the child to `high` (step 3's `set_session_effort` call) before its first `FIX`.
 
-A note is the child's claim, not proof. Check the diff before telling the user anything is done. A DONE line with "no advisor" means the child ran without its quality backstop; review that diff more closely and tell the user.
+A note is the child's claim, not proof. Check the diff before telling the user anything is done.
 
 #### Escalation
 
@@ -154,6 +154,20 @@ Once every repo is clean, check the seams that no single child could see:
 
 Each mismatch is a finding with a severity label, by the definitions in step 5's reviewer brief. Send it to the child that has to change (the side that deviates from the contract), with `FIX: <finding>, then <final verification>, commit, end your turn with FIXED`. Check the diff, then re-run this seam check. Up to 2 rounds, then carry what is left into the report.
 
+#### Second look at the seam
+
+Step 5's reviewers each saw one repo, and the seam check above is this session's own reading. So once it leaves no High or Medium, one reviewer compares the sides, before the local E2E: `Agent`, `subagent_type: "general-purpose"`, `model` = this session's tier, as in step 5, with this prompt and nothing else. Do not add what your own check found.
+
+```
+These repos were built separately against one API contract: <absolute contract path>.
+<one line per repo:> <repo>: <serves|calls> it, checkout at <absolute worktree path>, branch <branch>, base <base>.
+Your shell's `cd` does not carry over between commands: use absolute paths and `git -C <path>`. Read only: no edit, commit, checkout, test run or GitHub comment.
+For every endpoint in the contract, read the server's route, DTO and error handling and the client's call, types and error handling, and compare all three: method, path, status codes, field names, optional vs required, enums, date formats, pagination, auth. Read the code itself, not type names or comments.
+Reply with one line per mismatch, most severe first: <High|Medium|Low> <repo that deviates> `path:line` vs <other repo> `path:line`: <the mismatch>. Fails when: <request or response → wrong result>. Then one line naming every endpoint you compared.
+```
+
+An endpoint missing from its last line was not compared: check that one yourself. Verify each mismatch in the code, then send the real ones as `FIX`, as in the seam check. Its findings get one round and no second reviewer; what is still open goes into the report. No `Agent` tool → skip it and add "seam check: no second look" to the report.
+
 #### Local E2E across the seam
 
 The seam check compares text. This runs the client against the server, before anything ships. Start it once the seam check leaves no High or Medium and no child is working: two apps and a browser are the heaviest moment of the run. A server is a repo that serves contract endpoints; the client is the repo that calls them (several clients → one after another).
@@ -191,8 +205,6 @@ The seam check compares text. This runs the client against the server, before an
 Runs after the last seam check and the local E2E, and just the same when the E2E never started (the seam check hit its round cap with findings open) or ended in `CANNOT SERVE` or `CANNOT RUN`. The commits this step's `FIX`es added are the only ones no reviewer has seen, and `/shipit --reviewed` will not review them either.
 
 For each repo whose branch moved past its reviewed commit (step 5): one reviewer as in step 5, with the round 2+ lines of the brief, earlier findings = this step's findings sent to that child, fix commits = `<reviewed commit>..<branch>`. High or Medium → one `FIX` to the child, check its diff, then the seam check once more, and when the local E2E ran, `SERVE` and `E2E` once more, recording the tested commit again. No second reviewer: what is still open goes into the report, which also says that this last fix was read by the coordinator only. No branch moved → skip this.
-
-If this session has an advisor tool, call it once before leaving this step, after the last seam check and the local E2E, and before the report. Each child's advisor saw one repo only, so this is the one review in the flow with no second look. It reads only this conversation, so the contract and the server and client excerpts you compared must be in it, not just your conclusion. No advisor tool → skip it and add "seam check: no advisor" to the report.
 
 ### 7. Report and ship
 
@@ -277,8 +289,7 @@ You are the builder for plan <absolute plan path> (<N> tasks) in repo <repo root
    - CONTRACT: <the exact change you need and why>, when building to the contract as written is impossible or wrong.
    For these two, first send SendMessage to "<coordinator id>" with that line as the first line, then end your turn and wait for the reply. A final message alone does not reach the coordinator while other builders are still working.
    - DONE: when all tasks and the final verification pass, end your turn with a final message whose first line is: DONE: <branch from `git branch --show-current`>, <commit count> commits, verification passed. The coordinator sees only its first ~400 characters.
-4. If you have an advisor tool, call it at these checkpoints, not only when you feel like it: before you start the first task, before reporting DONE, before sending BLOCKED or CONTRACT, and before ending a FIX round in which you dispute a finding or leave a High or Medium one unfixed. Its whole value is a second look at the moments a wrong call is expensive. If it settles a BLOCKED question by pointing at the plan, the contract, or the code, carry on without sending it; a product or scope decision it can only guess at still goes to the coordinator. No advisor tool in this session → skip this step and add "no advisor" to your DONE line.
-5. After DONE, the coordinator sends FIX instructions (findings from a separate reviewer; you do not review your own branch), and for a cross-repo run SERVE, E2E, STOP and E2E-COMMENT, and after /shipit SETTLE and PUSH. Do exactly what they say, commit any code change, and end your turn with the reply line the instruction asks for. An app you started for SERVE keeps running until STOP, also through /shipit. Where an instruction says how to run a command (with or without heavy.sh), it wins over rule 2. These are part of your job, not a new task: stay on the same branch. After the PR exists, an Auto-fix event about a comment that starts with "## E2E" needs no action.
+4. After DONE, the coordinator sends FIX instructions (findings from a separate reviewer; you do not review your own branch), and for a cross-repo run SERVE, E2E, STOP and E2E-COMMENT, and after /shipit SETTLE and PUSH. Do exactly what they say, commit any code change, and end your turn with the reply line the instruction asks for. An app you started for SERVE keeps running until STOP, also through /shipit. Where an instruction says how to run a command (with or without heavy.sh), it wins over rule 2. These are part of your job, not a new task: stay on the same branch. After the PR exists, an Auto-fix event about a comment that starts with "## E2E" needs no action.
 No push, no merge, no PR, no GitHub comment, no edits outside the plan and the coordinator's instructions, until the coordinator says so.
 ```
 
