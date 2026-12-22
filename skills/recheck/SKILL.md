@@ -83,7 +83,7 @@ Two failure modes worth guarding against, because both feel reasonable in the mo
 
 ## 5. Resolve threads — narrowly
 
-A recheck has no draft step, so a wrong `FIXED` or `REBUTTED-VALID` closes a thread, or sends an `APPROVE`, that nobody looks at again. When §4 gave either verdict to a High or Medium finding, one reviewer judges those findings before the first resolve or reply: `Agent`, `subagent_type: "general-purpose"`, `model: "opus"` when this session runs on Sonnet or Haiku, otherwise this session's own tier, with this prompt and nothing else. Leave your verdicts out: a reviewer that knows them tends to confirm them.
+A recheck has no draft step, so a wrong `FIXED` or `REBUTTED-VALID` closes a thread, or sends an `APPROVE`, that nobody looks at again. When §4 gave either verdict to a finding labelled High or Medium, or to one with no severity label (a teammate's or a bot's comment), one reviewer judges those findings before the first resolve or reply: `Agent` (foreground), `subagent_type: "general-purpose"`, `model: "opus"` when this session runs on Sonnet or Haiku, otherwise this session's own tier, with this prompt and nothing else. Leave your verdicts out: a reviewer that knows them tends to confirm them.
 
 ```
 Repo <absolute path>, PR head <head>, last reviewed commit <baseline>. Read files as `git show <head>:<path>` and search with `git grep <pattern> <head>`; the checkout may be on another branch. Read only: no edit, commit, checkout or GitHub comment.

@@ -11,7 +11,7 @@ One plan in one repo is just the N=1 case of the same flow.
 
 Children execute their plan **inline** (`superpowers:executing-plans`) by default, whatever execution skill the plan recommends. This skill already reviews at the end (step 5 review-fix loop, step 6 seam check, the coordinator's diff review), so the per-task review of `superpowers:subagent-driven-development` mostly duplicates it, while costing a cold-start subagent per task and handing tasks it judges mechanical to a cheap model. Inline, the child's own model writes every line, so the model choice below is what actually shapes the code. Exception: a plan with more than 10 tasks uses `subagent-driven-development`, because one context carrying that many tasks degrades by the last ones, and a fresh subagent per task is worth its cost there.
 
-Children run on Sonnet at `high` effort. Quality comes from two backstops rather than a pricier default: a review of each finished branch by a fresh reviewer on the coordinator's model (step 5) and a temporary escalation to the coordinator's model when a child is stuck (see "Escalation").
+Children run on Sonnet at `high` effort. Quality comes from two backstops rather than a pricier default: a review of each finished branch by a fresh reviewer on the coordinator's model, or on Opus when the coordinator runs on Sonnet or Haiku (step 5), and a temporary escalation to the coordinator's model when a child is stuck, which needs a coordinator above the child's tier (see "Escalation").
 
 The model is set **per child**, because in cross-repo work usually only one side needs it: a UI-heavy frontend plan benefits from Opus, while the backend child does fine on Sonnet. An Opus child costs several times a Sonnet one, so the coordinator recommends it per plan (step 3) and the user decides. `--opus` skips the question and runs every child on Opus.
 
@@ -113,7 +113,7 @@ Then, before sending the answer or the round-3 `FIX`: `mcp__ccd_session_mgmt__se
 
 Runs without asking the user, once every child is DONE. The goal is branches that reach the PR with no **High** or **Medium** finding left, so the PR review is a formality rather than the first real look.
 
-The review runs in a **reviewer subagent of this session**, never in the child. A child reviewing its own branch brings the assumptions it built with, on the model that wrote the code. The reviewer starts from its brief alone and runs on the coordinator's model: pass this session's tier as the `Agent` call's `model`, as the one word the tool accepts (`sonnet`, `opus`, `fable`; it is part of the model id from step 3's `get_session("self")`), since an omitted `model` can fall back to a cheaper configured default. The child only fixes.
+The review runs in a **reviewer subagent of this session**, never in the child. A child reviewing its own branch brings the assumptions it built with, on the model that wrote the code. The reviewer starts from its brief alone and runs on the **reviewer tier**: `opus` when this session runs on Sonnet or Haiku, otherwise this session's own tier. Pass it as the `Agent` call's `model`, as the one word the tool accepts (`sonnet`, `opus`, `fable`; it is part of the model id from step 3's `get_session("self")`), since an omitted `model` can fall back to a cheaper configured default. The child only fixes.
 
 Same cap as the build: **at most 2 repos in this loop at once**, the rest wait for a free slot. A reviewer runs tests on this machine like a child does, so it counts against the cap, and a repo's reviewer never runs while its child is still working. A reviewer's result arrives when it finishes; a child's `FIXED` note arrives once every child is idle.
 
@@ -123,7 +123,7 @@ Before the first round, settle per repo:
 - The child's worktree path: `git -C <repo root> worktree list --porcelain`, the entry whose `branch` is the child's.
 
 For each repo, up to 3 rounds:
-1. Spawn the reviewer: `Agent`, `subagent_type: "general-purpose"`, `model` = this session's tier, `prompt` = the reviewer brief below, filled in. Put nothing else in it: not the child's DONE note, not your own reading of the diff. Round 1 with a security review needed → in the same message a second such `Agent` call: "The repo is the checkout at <worktree path>, branch <branch>, base <base>. Your shell starts in another folder and `cd` does not carry over between commands: begin every command with `cd <worktree path> &&`, including the ones the skill tells you to run. Read only: no edit, commit or checkout. Invoke the `security-review` skill and return its markdown report as your final reply." + (heavy.sh exists) "Run any test or build as `bash <heavy.sh path> <command>`." It needs its own subagent because that skill ends the turn it runs in. Give each of its findings a severity label by the definitions in the reviewer brief and treat them like the reviewer's.
+1. Spawn the reviewer: `Agent`, `subagent_type: "general-purpose"`, `model` = the reviewer tier, `prompt` = the reviewer brief below, filled in. Put nothing else in it: not the child's DONE note, not your own reading of the diff. Round 1 with a security review needed → in the same message a second such `Agent` call: "The repo is the checkout at <worktree path>, branch <branch>, base <base>. Your shell starts in another folder and `cd` does not carry over between commands: begin every command with `cd <worktree path> &&`, including the ones the skill tells you to run. Read only: no edit, commit or checkout. Invoke the `security-review` skill and return its markdown report as your final reply." + (heavy.sh exists) "Run any test or build as `bash <heavy.sh path> <command>`." It needs its own subagent because that skill ends the turn it runs in. Give each of its findings a severity label by the definitions in the reviewer brief and treat them like the reviewer's.
 2. No High or Medium in the findings → this repo is clean, move to the next. Otherwise note `git -C <repo root> rev-parse <branch>` as the commit before the round, then `SendMessage` the child: `FIX: <every High and Medium finding, as the reviewer wrote it>. Check each one against the code first. Real → fix it. Wrong → leave the code alone and list it under disputed with your evidence (file:line, test output). <Round 1, when the reviewer listed any Low or Nit:> Optional, Low and Nit: <those findings, as the reviewer wrote them>. Fix the ones that take a few lines inside the code the finding names; skip the rest, no evidence needed. <Round 2+:> Leave Low and Nit alone. <Every round:> Leave Pre-existing alone. Then <final verification>, then commit. End your turn with FIXED: <count of High and Medium> fixed, <count> optional fixed, disputed: <finding + evidence, or none>.` Low and Nit ride along on this step's round 1 `FIX` only, never on step 6's, and they never make a repo unclean. A commit that holds only optional fixes is still a fix commit, so item 4 reviews it. The child does not list the ones it skipped: the round 2 reviewer answers fixed or still open for them along with the rest of that `FIX`, and with no round 2 all of them are still open. Those go to the report (step 7).
 3. On `FIXED`, check it yourself: `git -C <repo root> diff <commit before the round>..<branch>` (the fixes are real and in scope) and that verification passed. A disputed finding: read the child's evidence against the code. It holds → drop the finding. It does not → keep it for the next `FIX`, with what the evidence misses.
 4. The child committed fixes → next round: a new reviewer first, with the round 2+ lines of the brief. It re-checks every earlier finding and reviews the fix commits, because a fix that does exactly what the finding asked is where the next bug tends to sit. Its High and Medium findings and the disputes you rejected go to the child in one `FIX`, sent only after the reviewer has replied. Nothing committed → no reviewer; rejected disputes alone make the next round's `FIX`, and with none left the repo is clean.
@@ -156,7 +156,7 @@ Each mismatch is a finding with a severity label, by the definitions in step 5's
 
 #### Second look at the seam
 
-Step 5's reviewers each saw one repo, and the seam check above is this session's own reading. So once it leaves no High or Medium, one reviewer compares the sides, before the local E2E: `Agent`, `subagent_type: "general-purpose"`, `model` = this session's tier, as in step 5, with this prompt and nothing else. Do not add what your own check found.
+Step 5's reviewers each saw one repo, and the seam check above is this session's own reading. So when it ends, clean or at its round cap, one reviewer compares the sides, before the local E2E: `Agent` (foreground), `subagent_type: "general-purpose"`, `model` = step 5's reviewer tier, with this prompt and nothing else. Do not add what your own check found.
 
 ```
 These repos were built separately against one API contract: <absolute contract path>.
@@ -166,7 +166,7 @@ For every endpoint in the contract, read the server's route, DTO and error handl
 Reply with one line per mismatch, most severe first: <High|Medium|Low> <repo that deviates> `path:line` vs <other repo> `path:line`: <the mismatch>. Fails when: <request or response → wrong result>. Then one line naming every endpoint you compared.
 ```
 
-An endpoint missing from its last line was not compared: check that one yourself. Verify each mismatch in the code, then send the real ones as `FIX`, as in the seam check. Its findings get one round and no second reviewer; what is still open goes into the report. No `Agent` tool → skip it and add "seam check: no second look" to the report.
+An endpoint missing from its last line was not compared: check that one yourself. Verify each mismatch in the code, then send the real ones as `FIX`, as in the seam check. Its findings get one round and no second reviewer; what is still open goes into the report. A later `FIX` that changes a file serving or calling a contract endpoint → add "seam check: <commit> came after the second look" to the report. No `Agent` tool → skip it and add "seam check: no second look" to the report.
 
 #### Local E2E across the seam
 
@@ -208,7 +208,7 @@ For each repo whose branch moved past its reviewed commit (step 5): one reviewer
 
 ### 7. Report and ship
 
-Report to the user: per repo the branch, commits, the child's model and effort, verification result, review rounds run with the model that reviewed (this session's), and what was fixed; then anything still open with severity labels (**High**, **Medium**, **Low**, **Nit**), and the Pre-existing bugs from the reviewers' findings as issue candidates. "Clean" means `/code-review` and the seam check found nothing High or Medium, not that the code is proven bug-free; say it that way.
+Report to the user: per repo the branch, commits, the child's model and effort, verification result, review rounds run with the model that reviewed (step 5's reviewer tier), and what was fixed; then anything still open with severity labels (**High**, **Medium**, **Low**, **Nit**), and the Pre-existing bugs from the reviewers' findings as issue candidates. "Clean" means `/code-review` and the seam check found nothing High or Medium, not that the code is proven bug-free; say it that way.
 
 Branches stay unmerged and unpushed until the user says to ship. Then `SendMessage` each child:
 ```
@@ -217,7 +217,7 @@ Run /shipit with base <base> --auto-fix --reviewed.
 In the PR body's "## Test plan", write the review as exactly: - [x] Review kode: loop review orchestrate, <n> round reviewer <model>, <result>. Never write it as skipped.
 End your turn with a first line SHIPPED: <PR URL>, or DRAFT: <PR URL>, or NOT SHIPPED: <the check that is still red, with its output>
 ```
-Fill the review line per repo yourself: the reviewer rounds step 5 and step 6 ran on that repo, this session's model, and the result (`no High/Medium left`, or the findings still open with their severity). Never tell a child to skip starting servers: the visual gate then has nothing to open. Each child opens its own PR from its own repo, and Auto-fix keeps CI and review comments handled there. `--reviewed` skips `/shipit`'s own review, since step 5 already did it; its typecheck, lint and tests still run. Merging stays the user's call.
+Fill the review line per repo yourself: the reviewer rounds step 5 and step 6 ran on that repo, the reviewer tier's model, and the result (`no High/Medium left`, or the findings still open with their severity). Never tell a child to skip starting servers: the visual gate then has nothing to open. Each child opens its own PR from its own repo, and Auto-fix keeps CI and review comments handled there. `--reviewed` skips `/shipit`'s own review, since step 5 already did it; its typecheck, lint and tests still run. Merging stays the user's call.
 
 With 2+ repos the report also has the local E2E line (`E2E local: <n>/<N> pass`, the failing scenarios, or the `UNVERIFIED` reason) and says that shipping posts the result as a comment on every PR. A scenario still failing → when the user says to ship, ask once whether to ship with it open. `UNVERIFIED` does not hold the ship.
 
@@ -306,7 +306,7 @@ No push, no merge, no PR, no GitHub comment, no edits outside the plan and the c
 | Two children writing in the same repo | One child per repo; run same-repo plans in sequence |
 | Retrying a refused `start_session` for a later child, or building its plan here | The turn was not the user's; name the waiting child, end the turn, spawn on their reply |
 | More than 2 repos building or in review at once | Cap at 2; local `tsc`/tests across 3+ repos can exhaust a small machine's RAM |
-| Asking the child to review its own branch | It repeats the assumptions it built with; step 5 spawns a fresh reviewer subagent on the coordinator's model |
+| Asking the child to review its own branch | It repeats the assumptions it built with; step 5 spawns a fresh reviewer subagent on the reviewer tier |
 | Passing the reviewer the DONE note or your own read of the diff | It then confirms what it was told; the brief carries paths, base, branch and effort only |
 | Trusting FIXED without the fix diff | A child can fix past High/Medium or past the plan; check the diff stays in scope |
 | Sending `/shipit` without `--reviewed` | The branch gets a second full review on top of step 5 |
