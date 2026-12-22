@@ -4,6 +4,8 @@ All notable changes to this plugin are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-22
+
 ### Changed
 
 - `merged` closes the issues a merged PR references without a flag. `## Issues` in `.claude/autopilot.md` (or the workspace root's) picks when: `close: merge`, the default, or `close: production [<branch>]`, which leaves them open on a merge into `dev` and closes them when the release PR into the production branch merges. `autopilot` no longer picks up an issue a merged PR already closes or mentions. `--keep-issues` reports only; `--close-issues` closes regardless. It takes several PRs in one run, and a shipped plan's line now carries the `rm` command for the plan and its spec.
@@ -208,7 +210,8 @@ All notable changes to this plugin are recorded here. The format follows [Keep a
 - Skills: `ship`, `pr-review`, `recheck`, `merged`, `release`, `orchestrate`, `learned`.
 - Bundled default review protocol for `pr-review` and `recheck`, overridable per repo with `REVIEW.md`.
 
-[Unreleased]: https://github.com/zahidakhyar/skills/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/zahidakhyar/skills/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/zahidakhyar/skills/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/zahidakhyar/skills/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/zahidakhyar/skills/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/zahidakhyar/skills/compare/v0.10.0...v0.11.0
