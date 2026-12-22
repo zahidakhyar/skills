@@ -86,7 +86,15 @@ Write `review.json` to the scratchpad, in the shape `${CLAUDE_SKILL_DIR}/referen
 
 Without `--comment`: show the user what the author will read (the verdict, the full body, and every inline comment with its `path:line`), then ask whether to post. Posting waits for a yes; requested edits → apply, show again.
 
-With `--comment`: post straight away. The flag is the yes. If this session has an advisor tool, call it once first, with the draft in this conversation: with the flag, nobody reads the review before the author does.
+With `--comment`: post straight away. The flag is the yes.
+
+With the flag, nobody reads the review before the author does, so one reviewer reads it first: `Agent` (foreground), `subagent_type: "general-purpose"`, `model: "opus"` when this session runs on Sonnet or Haiku, otherwise this session's own tier, with this prompt and nothing else:
+```
+A review of PR <PR> in <owner/repo> is about to be posted: <absolute path of review.json>. The PR's code is checked out at <absolute worktree path>, its base is origin/<base>. Read only: no edit, commit, checkout or GitHub comment.
+For each finding in `comments` and `body`, read the code it names, and its callers, and try to prove the finding wrong. Judge severity by ${CLAUDE_SKILL_DIR}/references/review-protocol.md, by these repo rules, which win over it: <the severity rules in the base's REVIEW.md, or none>, and by these: a failure that hits every request, every tenant or a whole feature during a deploy, or that makes rollback fail, is High however short it is; new non-trivial logic with no test is Medium on a High-tier PR and Low otherwise (this PR is <tier>); a PR description that claims a test or check that did not happen is Medium. Then check that `event` follows from the severities: any High or Medium → REQUEST_CHANGES, else APPROVE (Pre-existing never counts), and COMMENT on the poster's own PR<, which this is | , which this is not>.
+Reply with one line per finding: HOLDS, WRONG or SEVERITY <the right one>, then `path:line` and the code or command output that shows it. Last line: event OK, or event should be <X>.
+```
+Wait for the reply. Re-read the code behind every line that is not `HOLDS`: the reviewer is right → drop or relabel the finding, set `event` again and rewrite `review.json`; it is not → keep the finding. Then post, without a second reviewer. No `Agent` tool → post, and tell the user the draft had no second look.
 
 ```bash
 gh api repos/{owner}/{repo}/pulls/<PR>/reviews --input <scratchpad>/review.json -q .html_url

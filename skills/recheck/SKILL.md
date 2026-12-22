@@ -83,7 +83,16 @@ Two failure modes worth guarding against, because both feel reasonable in the mo
 
 ## 5. Resolve threads — narrowly
 
-If this session has an advisor tool, call it once before the first resolve or reply, with every verdict from §4 in this conversation: a recheck has no draft step, so this is the only second look before a thread closes or an `APPROVE` goes out. Treat its objection like an author rebuttal: re-read the code, then keep or change the verdict.
+A recheck has no draft step, so a wrong `FIXED` or `REBUTTED-VALID` closes a thread, or sends an `APPROVE`, that nobody looks at again. When §4 gave either verdict to a finding labelled High or Medium, or to one with no severity label (a teammate's or a bot's comment), one reviewer judges those findings before the first resolve or reply: `Agent` (foreground), `subagent_type: "general-purpose"`, `model: "opus"` when this session runs on Sonnet or Haiku, otherwise this session's own tier, with this prompt and nothing else. Leave your verdicts out: a reviewer that knows them tends to confirm them.
+
+```
+Repo <absolute path>, PR head <head>, last reviewed commit <baseline>. Read files as `git show <head>:<path>` and search with `git grep <pattern> <head>`; the checkout may be on another branch. Read only: no edit, commit, checkout or GitHub comment.
+Review findings on this PR, each with the author's reply when there is one:
+<number>. <the finding as posted, with its path:line> | Author: <reply, or none>
+Judge each one from the code at <head>, not from replies or commit messages. When the finding is about a shared function, check every caller. Reply with one line per finding: <number>: GONE, STILL THERE or NEVER A BUG, then `path:line` and the code that shows it; for STILL THERE also the input or state that fails.
+```
+
+Wait for the reply. `FIXED` should come back as `GONE`, `REBUTTED-VALID` as `NEVER A BUG`. Where they differ, treat it like an author rebuttal: re-read the code, then keep or change the verdict. No `Agent` tool → go on, and say in the report that the verdicts had no second look.
 
 Resolve only when the verdict is `FIXED` **and** the thread's `path` is in `changed_files`. `REBUTTED-VALID` is the single exception: no code change is expected there, so say that explicitly in the reply.
 
