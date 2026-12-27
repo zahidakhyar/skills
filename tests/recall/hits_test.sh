@@ -57,6 +57,35 @@ refuse "never prints another cwd" "$(cat "$tmp/out")" "other client"
 code=0; run /work/elsewhere 2026-12-17T04:52:21.675Z 2026-11-27 exporter >/dev/null 2>&1 || code=$?
 [ "$code" = 3 ] || fail "no transcript folder: exit $code, want 3"
 
+shop="$CLAUDE_CONFIG_DIR/projects/-work-acme-shop"
+mkdir -p "$shop"
+{
+  message user 2026-12-10T08:00:00.000Z /work/acme-shop "exporter of the shop client"
+  message user 2026-12-10T08:00:01.000Z /work/acme/shop "exporter after a cd"
+  jq -nc '{type: "user", timestamp: "2026-12-10T08:00:02.000Z", cwd: "/work/acme-shop", toolUseResult: {cwd: "/work/acme/shop"}, message: {content: "exporter tool result"}}'
+} > "$shop/shop.jsonl"
+code=0; run /work/acme/shop 2026-12-10T08:00:02.000Z 2026-11-27 exporter >"$tmp/out" 2>&1 || code=$?
+[ "$code" = 3 ] || fail "session that began in another cwd: exit $code, want 3"
+refuse "never prints a project with the same folder name" "$(cat "$tmp/out")" "exporter"
+
+jq -nc --arg cwd "$cwd" '{type: "assistant", isSidechain: true, timestamp: "2026-12-17T04:52:21.674Z", cwd: $cwd, message: {content: "exporter side"}}' > "$dir/agent-1.jsonl"
+jq -nc --arg cwd "$cwd" '{type: "user", timestamp: 1766000000, cwd: $cwd}' > "$dir/odd-number.jsonl"
+jq -nc --arg cwd "$cwd" '{type: "user", timestamp: "2026-12-17T04:52:21+00:00", cwd: $cwd}' > "$dir/odd-zone.jsonl"
+out="$(run "$cwd" 2026-12-17T04:52:21.675Z 2026-11-27 exporter 2>&1)" || true
+expect "ignores subagent and odd files" "$out" "exporter-threads plan is approved"
+
+{
+  head -c 400000 /dev/zero | tr '\0' 'a ' | jq -Rsc --arg cwd "$cwd" '{type: "user", timestamp: "2026-12-19T08:00:00.000Z", cwd: $cwd, message: {content: .}}'
+  { head -c 200000 /dev/zero | tr '\0' 'b'; printf ' first exporter\nsame exporter '; head -c 200000 /dev/zero | tr '\0' 'c'; printf ' last exporter'; } |
+    jq -Rsc --arg cwd "$cwd" '{type: "user", timestamp: "2026-12-19T08:00:01.000Z", cwd: $cwd, message: {content: .}}'
+} > "$dir/large.jsonl"
+SECONDS=0
+out="$(run "$cwd" 2026-12-19T08:00:01.000Z 2026-11-27 exporter)"
+[ "$SECONDS" -le 5 ] || fail "large messages took $SECONDS s"
+expect "shows a hit deep in a large message" "$out" "first exporter same exporter"
+expect "shows the last hit of a large message" "$out" "last exporter"
+expect "shows neighbouring hits once" "$out" "2 hits"
+
 for i in $(seq 100 139); do
   message user "2026-12-18T08:00:00.$i"Z "$cwd" "hit $i $(printf 'x%.0s' $(seq 1 350)) exporter $(printf 'y%.0s' $(seq 1 350))"
 done > "$dir/long.jsonl"
