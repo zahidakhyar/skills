@@ -14,19 +14,21 @@
 #   noise: <text>             repeatable; plain text, one pattern per line
 #   skill: <name>             the user's private on-call skill
 # Lines inside <!-- --> and " # ..." trailing comments are skipped.
-# Prints {config, channels, noise, skill}. Exit 3: no section, or no channels.
-# Exit 4: more than one section (every path is listed on stderr).
-#
-# classify: <file> holds [{ts, text}] alerts (written with the Write tool, so
-# Slack text never reaches a command line). Prints [{ts, noise, signature}] in
-# input order. noise: the first config pattern found in text as a
-# case-insensitive fixed string, else null. signature: the first non-empty
-# line with Slack links reduced to their label, lowercased, digit runs as "#",
-# whitespace collapsed, at most 120 chars; equal for two firings of one error.
-# No text left → null, which never matches another alert.
 set -euo pipefail
 
-usage() { echo "usage: oncall.sh config|classify [--input <file>] [--root <dir>]" >&2; exit 2; }
+usage() {
+  cat >&2 <<'USAGE'
+usage: oncall.sh config [--root <dir>]
+         prints {config, channels, noise, skill}
+         exit 3: no section, channels or skill; 4: two sections; 5: file tracked by git
+       oncall.sh classify --input <file with [{ts, text}]> [--root <dir>]
+         prints [{ts, noise, signature}] in input order
+         noise: first config pattern found in the text, case-insensitive, else null
+         signature: the text without links, ids and numbers (HTTP 4xx/5xx codes stay),
+         equal for two firings of one error; null when no text is left
+USAGE
+  exit 2
+}
 
 cmd="${1:-}"
 [ $# -gt 0 ] && shift
@@ -82,7 +84,7 @@ config() {
   f="${found[0]}"
   local json
   json="$(section_lines "$f" | { grep -v '^heading$' || true; } | jq -R -s -c --arg config "$f" '
-    [split("\n")[] | select(length > 0) | split("\t") | {key: .[0], val: .[1]}] as $kv
+    [split("\n")[] | select(length > 0) | split("\t") | {key: .[0], val: (.[1:] | join("\t"))}] as $kv
     | {config: $config,
        channels: [$kv[] | select(.key == "channels") | .val | split(",")[]
                   | gsub("^\\s+|\\s+$"; "") | select(length > 0)],
@@ -90,6 +92,13 @@ config() {
        skill: ([$kv[] | select(.key == "skill") | .val] | first)}')"
   if jq -e '.channels | length == 0' <<<"$json" >/dev/null; then
     echo "## On-call in $f has no channels" >&2; exit 3
+  fi
+  if jq -e '.skill == null' <<<"$json" >/dev/null; then
+    echo "## On-call in $f has no skill" >&2; exit 3
+  fi
+  if git -C "$(dirname "$f")" ls-files --error-unmatch "$f" >/dev/null 2>&1; then
+    echo "$f is tracked by git, so ## On-call would be shared; move the section to $root/.claude/autopilot.md or another untracked one" >&2
+    exit 5
   fi
   printf '%s\n' "$json"
 }
@@ -104,11 +113,19 @@ classify() {
   local noise
   noise="$(config | jq -c '.noise')"
   jq -c --argjson noise "$noise" '
-    def sign: ([split("\n")[] | select(test("\\S"))] | first // "")
-      | gsub("<[^>|]*\\|(?<l>[^>]*)>"; "\(.l)") | gsub("<[^>]*>"; "")
-      | ascii_downcase | gsub("[0-9]+"; "#") | gsub("\\s+"; " ")
-      | gsub("^ | $"; "") | .[:120] | if . == "" then null else . end;
-    [.[] | (.text // "") as $t | ($t | ascii_downcase) as $low
+    def unescape: gsub("&lt;"; "<") | gsub("&gt;"; ">") | gsub("&amp;"; "&");
+    def shift_digits($by): explode | map(if . >= 48 + $by and . <= 57 + $by then . - $by else . end) | implode;
+    def protect_digits: explode | map(if . >= 48 and . <= 57 then . + 65248 else . end) | implode;
+    def sign: [split("\n")[] | sub("^> ?"; "")
+               | select(test("^(Thread: [0-9]+ repl|Reactions: )") | not)] | join("\n")
+      | gsub("<[^>|]*\\|(?<l>[^>]*)>"; "\(.l)") | gsub("<[^>]*>"; "") | unescape
+      | ascii_downcase
+      | gsub("(?<k>\\b(http(/[0-9.]+)?|status|code)[\\s:=]*)(?<c>[45][0-9]{2})\\b"; .k + (.c | protect_digits))
+      | gsub("\\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\b"; "#")
+      | gsub("\\b(?=[a-f]*[0-9])[0-9a-f]{8,}\\b"; "#")
+      | gsub("[0-9]+"; "#") | shift_digits(65248) | gsub("\\s+"; " ")
+      | gsub("^ | $"; "") | .[:300] | if . == "" then null else . end;
+    [.[] | (.text // "") as $t | ($t | unescape | ascii_downcase) as $low
      | {ts, noise: (first($noise[] | select(. as $p | $low | index($p | ascii_downcase))) // null),
         signature: ($t | sign)}]' "$input"
 }

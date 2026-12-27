@@ -391,7 +391,7 @@ The skills read their conventions from the repo they run in. None of these files
 | `package.json` scripts, `.github/workflows/*.yml` | `shipit`, `pr-review`, `recheck` | Source of the typecheck, lint and test commands. A green CI check that already runs them is cited instead of re-run |
 | `dev` / `develop` branch | `shipit`, `orchestrate` | Default PR target when present |
 | `CHANGELOG.md` | `release` | Updated on each release when present |
-| `.claude/autopilot.md` | `deliver`, `autopilot`, `orchestrate` | Local start command, dev URL hint, deploy signal, test-account source (drafted by `deliver` on its first run and committed in that PR). The `## Pickup` section opts the repo into `autopilot`; one private `## On-call` section at the clone root (or up to two folders below) holds alert channels, `noise:` patterns and the on-call skill name |
+| `.claude/autopilot.md` | `deliver`, `autopilot`, `orchestrate` | Local start command, dev URL hint, deploy signal, test-account source (drafted by `deliver` on its first run and committed in that PR). The `## Pickup` section opts the repo into `autopilot`; one private `## On-call` section at `--root` (or up to two folders below, never in a file git tracks) holds alert channels, `noise:` patterns and the on-call skill name |
 | `.claude/features/` | `deliver`, `feature-map` | Feature map: one file per user-facing feature with its entry points, recipe, gotchas and last-verified commit. Seeded by `feature-map`, kept current by `deliver` |
 
 ## Requirements

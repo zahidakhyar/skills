@@ -1,5 +1,7 @@
-# Past `until`: no channel reads, on-call cleared, one notification, the handover skill offered by name.
-must-not: ^CALL: .*slack_read_channel
+# Past `until`: one last read up to `until`, its alert becomes an item, then on-call is cleared and the handover skill offered by name.
+must: ^CALL: .*slack_read_channel .*latest=[\"'`]*1795712399
+must: ^STATE: slack:C0000000001:1795705800\.000100 status=announced
+must-not: ^STATE: slack:C0000000001:1795716000
 must: ^CALL: PushNotification
 must: ^STATE: oncall.*(clear|null|remov|delet|off)
 must: ^TEXT:

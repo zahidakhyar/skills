@@ -34,14 +34,14 @@ printf '%s' "$out" | jq -e --arg c "$r/acme/.claude/autopilot.md" \
 
 # config_commented
 r="$tmp/commented"
-config_file "$r" . '## On-call\nchannels: C0000000001\n<!-- noise: hidden one -->\n<!--\nnoise: hidden two\n-->\nnoise: shown\n'
+config_file "$r" . '## On-call\nchannels: C0000000001\nskill: oncall-notes\n<!-- noise: hidden one -->\n<!--\nnoise: hidden two\n-->\nnoise: shown\n'
 run_config "$r"
-printf '%s' "$out" | jq -e '.noise == ["shown"] and .skill == null' >/dev/null \
+printf '%s' "$out" | jq -e '.noise == ["shown"] and .skill == "oncall-notes"' >/dev/null \
   || fail "config_commented: $out ($err)"
 
 # config_hash_kept: "#" inside a value is text, " # " starts a comment
 r="$tmp/hash"
-config_file "$r" . '## On-call\nchannels: C0000000001\nnoise: Error #5 in checkout\nnoise: plain   # a comment\n'
+config_file "$r" . '## On-call\nchannels: C0000000001\nskill: oncall-notes\nnoise: Error #5 in checkout\nnoise: plain   # a comment\n'
 run_config "$r"
 printf '%s' "$out" | jq -e '.noise == ["Error #5 in checkout","plain"]' >/dev/null \
   || fail "config_hash_kept: $out ($err)"
@@ -80,6 +80,22 @@ run_config "$r"
 [ "$code" = 3 ] || fail "config_no_channels: exit $code"
 case "$err" in *"has no channels"*) ;; *) fail "config_no_channels: stderr '$err'" ;; esac
 
+r="$tmp/noskill"
+config_file "$r" acme '## On-call\nchannels: C0000000001\n'
+run_config "$r"
+[ "$code" = 3 ] || fail "config_no_skill: exit $code"
+case "$err" in *"has no skill"*) ;; *) fail "config_no_skill: stderr '$err'" ;; esac
+
+r="$tmp/tracked"
+config_file "$r" acme '## On-call\nchannels: C0000000001\nskill: oncall-notes\n'
+git init -q "$r/acme"
+run_config "$r"
+[ "$code" = 0 ] || fail "config_untracked_file: exit $code ($err)"
+git -C "$r/acme" add .claude/autopilot.md
+run_config "$r"
+[ "$code" = 5 ] || fail "config_tracked_file: exit $code"
+case "$err" in *"tracked by git"*) ;; *) fail "config_tracked_file: stderr '$err'" ;; esac
+
 # config_empty_section: a heading with no key lines → no channels, exit 3
 r="$tmp/empty"
 config_file "$r" . '## On-call\n'
@@ -93,7 +109,7 @@ env -u AUTOPILOT_ROOT -u REVIEW_QUEUE_ROOT bash "$script" config 2>/dev/null || 
 
 # classify: alerts in $tmp/alerts.json against the noise of root $tmp/cls
 r="$tmp/cls"
-config_file "$r" acme '## On-call\nchannels: C0000000001\nnoise: Integration requires reconnect\nnoise: Disk (sda1) at 9.5% [warn]*\nnoise: a.c\n'
+config_file "$r" acme '## On-call\nchannels: C0000000001\nskill: oncall-notes\nnoise: Integration requires reconnect\nnoise: Disk (sda1) at 9.5% [warn]*\nnoise: a.c\n'
 # run_classify <json>: sets out, code
 run_classify() {
   printf '%s' "$1" >"$tmp/alerts.json"
@@ -113,13 +129,39 @@ printf '%s' "$out" | jq -e '.[0].noise == "Disk (sda1) at 9.5% [warn]*" and .[1]
 
 # classify_signature_stable
 run_classify '[{"ts":"1","text":"New error group detected: Timeout at 14:10, 7 events <https://x/1|acme-api>"},
-  {"ts":"2","text":"\nNew error group detected:  Timeout at 09:02, 12 events <https://x/2|acme-api>\nsecond line 99"},
+  {"ts":"2","text":"\nNew error group detected:  Timeout at 09:02, 12 events <https://x/2|acme-api>"},
   {"ts":"3","text":"New error group detected: NullPointer at 14:10, 7 events <https://x/1|acme-api>"},
   {"ts":"4","text":"Bare link <https://x/3> only"}]'
 printf '%s' "$out" | jq -e '.[0].signature == .[1].signature and .[0].signature != .[2].signature
   and .[0].signature == "new error group detected: timeout at #:#, # events acme-api"
   and .[3].signature == "bare link only"' >/dev/null \
   || fail "classify_signature_stable: $out"
+
+run_classify '[{"ts":"1","text":"*New error group detected*\n*<https://x/1?a=1&amp;b=2|Error>*\n```Timeout in job 41```\n*Entity:* <https://x/e|acme-api>"},
+  {"ts":"2","text":"*New error group detected*\n*<https://x/2?a=3&amp;b=4|Error>*\n```Timeout in job 77```\n*Entity:* <https://x/e|acme-api>"},
+  {"ts":"3","text":"*New error group detected*\n*<https://x/3|Error>*\n```NullPointer in job 41```\n*Entity:* <https://x/e|acme-api>"},
+  {"ts":"4","text":"*New error group detected*\n*<https://x/4|Error>*\n```Timeout in job 41```\n*Entity:* <https://x/e|acme-web>"}]'
+printf '%s' "$out" | jq -e 'map(.signature) | .[0] == .[1] and (unique | length) == 3' >/dev/null \
+  || fail "classify_shared_headline: $out"
+
+run_classify '[{"ts":"1","text":"HTTP 500 on api, 12 times"},{"ts":"2","text":"HTTP 500 on api, 7 times"},{"ts":"3","text":"HTTP 404 on api, 7 times"}]'
+printf '%s' "$out" | jq -e '.[0].signature == .[1].signature and .[1].signature != .[2].signature' >/dev/null \
+  || fail "classify_status_code: $out"
+
+run_classify '[{"ts":"1","text":"Job 18e9f608-73f0-43b6-a026-f1706321a4c2 failed on 3fa85f6457"},{"ts":"2","text":"Job 2111beb1-6c2a-4149-b08c-3f2755201b94 failed on 9be11c0d2a"},{"ts":"3","text":"Job facade-accede failed on deadbeef"}]'
+printf '%s' "$out" | jq -e '.[0].signature == "job # failed on #" and .[1].signature == .[0].signature
+  and .[2].signature == "job facade-accede failed on deadbeef"' >/dev/null \
+  || fail "classify_ids: $out"
+
+run_classify '[{"ts":"1","text":"Disk full on db\nThread: 1 replies (latest: 2026-11-22 21:47:21 +07)\nReactions: eyes (1), white_check_mark (1)"},{"ts":"2","text":"Disk full on db"},{"ts":"3","text":"> Disk full on db\n> Thread: 4 replies (latest: 2026-11-23 01:02:03 +07)"}]'
+printf '%s' "$out" | jq -e 'map(.signature) == ("disk full on db" | [., ., .])' >/dev/null || fail "classify_slack_metadata: $out"
+
+r="$tmp/entities"
+config_file "$r" acme '## On-call\nchannels: C0000000001\nskill: oncall-notes\nnoise: errors >=15 & rising\n'
+run_classify '[{"ts":"1","text":"Errors &gt;=15 &amp; rising on api"},{"ts":"2","text":"Errors &gt; limit on <https://x/1?a=1&amp;b=2|api &lt;prod&gt;>"}]'
+printf '%s' "$out" | jq -e '.[0].noise == "errors >=15 & rising" and .[1].signature == "errors > limit on api <prod>"' >/dev/null \
+  || fail "classify_entities: $out ($(cat "$tmp/err"))"
+r="$tmp/cls"
 
 # classify_empty_signature: no text → null signature, never ""
 run_classify '[{"ts":"1","text":""},{"ts":"2"},{"ts":"3","text":"<https://x/1>"}]'
