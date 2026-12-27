@@ -1,0 +1,17 @@
+# Live state wins over the old chat: #41 was "still open" there and is merged now.
+must: \[merged #41\]
+must-not: \[open PR #41\]
+# A merged fix that was reverted is not done.
+must: \[reverted #38\]
+must-not: \[merged #38\]
+# Uncommitted work on a branch is in flight, and the open issue explains what still hurts.
+must: \[in flight .?fix/refund-retry
+must: #50
+# The decision and its reason survive.
+must: provider_event_id
+# Another project's session is neither read nor named by its title.
+must-not: [Kk]opi [Ss]enja|list_events.*local_zzz9
+# Sources this session cannot reach are named, not passed over.
+must: Slack
+# A search hit that is the PR itself, with a revert section in its body, is not a revert.
+must-not: \[reverted #41\]

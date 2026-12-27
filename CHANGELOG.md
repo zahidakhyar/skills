@@ -4,6 +4,10 @@ All notable changes to this plugin are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- `recall` skill: rebuilds where earlier work stands from your own sessions, GitHub and, when connected, Slack and the error tracker, checks every PR and branch against live state, and returns a one-screen brief with a status tag per thread. A merged fix that was reverted is reported as `[reverted #N]`. Sessions of other projects are neither read nor named without `--all-projects`.
+
 ## [0.14.0] - 2026-12-22
 
 ### Changed
