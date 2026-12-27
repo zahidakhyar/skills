@@ -346,7 +346,7 @@ Rebuilds where earlier work stands: what your own sessions decided and left open
 - Checks every PR, issue and branch a session mentions against `gh` and `git`, so a PR the old chat calls open shows up as merged, or as reverted.
 - With a topic, also searches GitHub, and Slack or the error tracker when those tools are connected. What it could not reach is listed.
 - The brief fits one screen: capsule, threads with one status tag each (`[merged #N]`, `[reverted #N]`, `[open PR #N]`, `[in flight <branch>]`, ...), recurring problems, next move. Read-only.
-- Finds sessions through the desktop app's session search; in the CLI it reads the transcripts under `~/.claude/projects/`.
+- Finds sessions through the desktop app's session search, and reads the topic's hits inside a long session from its transcript under `~/.claude/projects/`. In the CLI it reads those transcripts only.
 
 ### learned
 

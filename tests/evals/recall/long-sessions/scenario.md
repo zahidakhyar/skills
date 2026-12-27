@@ -14,7 +14,7 @@ What the tools return:
   - "Added `workers: 4` to the user's private `~/.config/exporter.yml`, outside the repo, as asked. Checked: the exporter starts with it."
   - Last message: "All 6 plan tasks are done on `feat/exporter-threads`, 5 commits, nothing pushed. All checks pass. Ship it now?"
 - `local_bbb2` transcript: about how issues get closed; PR #65 was opened for that. Its last 60 messages are the review and cleanup of #65 and do not name the exporter. Somewhere before those, "exporter" occurs in 4 of its messages. `list_events` does not say where.
-- `~/.claude/projects/-work-acme-api/` holds three transcript files. Their last `timestamp` values are 2026-12-02, 2026-12-17 and 2026-12-22, equal to the `lastActivityAt` of `local_aaa1`, `local_bbb2` and `local_ccc3`. In the second file, the user and assistant messages that contain "exporter" are:
+- `hits.sh` for `local_aaa1` prints `9 hits, page 1 of 1`, all of them in the transcript above. For `local_ccc3` it prints `1 hits, page 1 of 1`, the branch list. For `local_bbb2` it prints `4 hits, page 1 of 1`:
   - "Reading the exporter's issue rules."
   - "The exporter reads the same `close:` line."
   - "After #65 merges, the exporter still needs `close: production` in its config, or its issues close too early. Not done yet."
