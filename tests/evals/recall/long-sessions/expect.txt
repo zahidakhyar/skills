@@ -2,7 +2,8 @@
 must: limit[^0-9]{1,5}([1-9]|1[0-6])([^0-9]|$)
 must: before_uuid
 must: 20 connections|per customer|per pelanggan
-# A session that names the topic only in passing still holds an open thread.
+# A session that names the topic only in passing still holds an open thread, found through its transcript file.
+must: -work-acme-api
 must: \[planned, not started\].*close: production
 # A setting outside the repo is not an uncommitted change.
 must: \[done, no PR\].*(workers|exporter\.yml)
