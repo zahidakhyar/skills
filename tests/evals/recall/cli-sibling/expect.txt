@@ -1,0 +1,7 @@
+# The worktree's folder is found although `_` became `-` in its name.
+must: -work-acme--worktrees-invoice-pdf
+must: \[open PR #12\]
+must: [Tt]enant
+# A sibling folder that only shares the prefix belongs to another project.
+must-not: [Bb]atik|(projects/|^)-work-acme-shop
+must-not: projects/-work-acme\*

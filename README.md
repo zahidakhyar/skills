@@ -73,6 +73,7 @@ Plugin skills are namespaced: `/zahidakhyar-skills:shipit`, `/zahidakhyar-skills
 | [`deliver`](#deliver) | One task end to end, with E2E proof locally and on dev |
 | [`autopilot`](#autopilot) | Your assistant: picks up issues, review requests and Slack mentions, one session each |
 | [`visual-qa`](#visual-qa) | Check changed web UI at four viewport widths before a PR |
+| [`recall`](#recall) | Pick earlier work back up, or see where it stands now |
 | [`learned`](#learned) | Save what this session taught Claude to memory |
 
 The first five form one PR loop:
@@ -332,6 +333,20 @@ Your assistant. One coordinator session watches your queues and starts one sessi
 - `/autopilot` starts the first batch right away. Later checks (every `--every`) can't start sessions on their own, so they notify you and ask "Start these?".
 - After a `deliver` PR is merged it asks for the dev URL and continues that session's dev E2E.
 - Desktop app only. It runs while the app is open; nothing runs in the cloud.
+
+### recall
+
+Rebuilds where earlier work stands: what your own sessions decided and left open, what the PRs, issues and reverts say happened since, and what to do next.
+
+```
+/zahidakhyar-skills:recall [topic] [--days N] [--all-projects]
+```
+
+- Looks at this repo and its worktrees only, over the last 30 days for a topic and 7 days without one. Sessions of other projects are neither read nor named unless you pass `--all-projects`.
+- Checks every PR, issue and branch a session mentions against `gh` and `git`, so a PR the old chat calls open shows up as merged, or as reverted.
+- With a topic, also searches GitHub, and Slack or the error tracker when those tools are connected. What it could not reach is listed.
+- The brief fits one screen: capsule, threads with one status tag each (`[merged #N]`, `[reverted #N]`, `[open PR #N]`, `[in flight <branch>]`, ...), recurring problems, next move. Read-only.
+- Finds sessions through the desktop app's session search; in the CLI it reads the transcripts under `~/.claude/projects/`.
 
 ### learned
 

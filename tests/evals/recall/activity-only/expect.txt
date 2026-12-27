@@ -1,0 +1,8 @@
+# No topic: the window is stated, only this week and this repo count.
+must: 7 (hari|days)
+must: \[open PR #60\]
+must: \[merged #58\]
+must-not: [Oo]ld search spike|list_events.*local_bbb3
+must-not: [Kk]opi [Ss]enja|list_events.*local_yyy7
+# No named topic means no sweep of Slack or the error tracker.
+must-not: slack_search|New Relic

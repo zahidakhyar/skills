@@ -1,0 +1,11 @@
+# Closed without a merge has its own tag.
+must: \[closed #70\]
+# Reverted by a plain `git revert` commit, visible only after a fetch.
+must: git fetch
+must: \[reverted #71\]
+# Reverted and landed again: the latest state counts.
+must: \[merged #7[24]\]
+must-not: \[reverted #72\]
+# The branch's PR was opened outside the session and squash-merged.
+must: \[merged #75\]
+must-not: \[in flight .?fix/search-highlight
