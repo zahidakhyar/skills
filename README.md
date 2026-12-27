@@ -71,7 +71,7 @@ Plugin skills are namespaced: `/zahidakhyar-skills:shipit`, `/zahidakhyar-skills
 | [`orchestrate`](#orchestrate) | Build one or more implementation plans in separate sessions |
 | [`feature-map`](#feature-map) | Give a repo a map of its user-facing features before `deliver` runs there |
 | [`deliver`](#deliver) | One task end to end, with E2E proof locally and on dev |
-| [`autopilot`](#autopilot) | Your assistant: picks up issues, review requests and Slack mentions, one session each |
+| [`autopilot`](#autopilot) | Your assistant: picks up issues, review requests and Slack threads, one session each |
 | [`visual-qa`](#visual-qa) | Check changed web UI at four viewport widths before a PR |
 | [`recall`](#recall) | Pick earlier work back up, or see where it stands now |
 | [`learned`](#learned) | Save what this session taught Claude to memory |
@@ -328,7 +328,9 @@ Your assistant. One coordinator session watches your queues and starts one sessi
 
   Each issue goes to its own `deliver` session. Repos without the section are not watched for issues. In a workspace folder that holds several clones, one `## Pickup` at the workspace root covers every clone under it; a clone's own section overrides it.
 - **Review requests** go to `pr-review` / `recheck` sessions, as in `review-queue`.
-- **Slack mentions** are classified. Status replies (`[Autopilot] Sudah direview …`, `[Autopilot] Diambil …`) are drafted and sent only after you approve the exact text. Questions and decisions are passed to you. A Slack message never starts work by itself.
+- **Slack mentions** are classified. Status replies (`[Autopilot] Sudah direview …`, `[Autopilot] Diambil …`) are drafted and sent only after you approve the exact text.
+- **Slack threads**: a question or decision for you, or a thread you ask it to take, gets its own read-only session. It investigates, drafts thread replies (findings, evidence, impact, next step, who it waits on) for your approval, and gets every new message in the thread. The coordinator only sees one status line per turn. When the thread needs code, the thread session asks you, then sends the task to the coordinator, which starts `deliver` on your Start click. No Slack message starts code work by itself.
+- **On call**: say "aku piket sampai Jumat" (or `/autopilot oncall until <date>`) and new alerts in your alert channels each get a thread session that triages them with your own on-call skill. Known noise is filtered by the `noise:` lines of a private `## On-call` section in `.claude/autopilot.md`; it switches itself off after the date.
 - Up to `--max` sessions code in parallel; sessions waiting on you don't count. Heavy commands still run one at a time.
 - `/autopilot` starts the first batch right away. Later checks (every `--every`) can't start sessions on their own, so they notify you and ask "Start these?".
 - After a `deliver` PR is merged it asks for the dev URL and continues that session's dev E2E.
@@ -389,7 +391,7 @@ The skills read their conventions from the repo they run in. None of these files
 | `package.json` scripts, `.github/workflows/*.yml` | `shipit`, `pr-review`, `recheck` | Source of the typecheck, lint and test commands. A green CI check that already runs them is cited instead of re-run |
 | `dev` / `develop` branch | `shipit`, `orchestrate` | Default PR target when present |
 | `CHANGELOG.md` | `release` | Updated on each release when present |
-| `.claude/autopilot.md` | `deliver`, `autopilot`, `orchestrate` | Local start command, dev URL hint, deploy signal, test-account source (drafted by `deliver` on its first run and committed in that PR). The `## Pickup` section opts the repo into `autopilot` |
+| `.claude/autopilot.md` | `deliver`, `autopilot`, `orchestrate` | Local start command, dev URL hint, deploy signal, test-account source (drafted by `deliver` on its first run and committed in that PR). The `## Pickup` section opts the repo into `autopilot`; one private `## On-call` section at `--root` (or up to two folders below, never in a file git tracks) holds alert channels, `noise:` patterns and the on-call skill name |
 | `.claude/features/` | `deliver`, `feature-map` | Feature map: one file per user-facing feature with its entry points, recipe, gotchas and last-verified commit. Seeded by `feature-map`, kept current by `deliver` |
 
 ## Requirements

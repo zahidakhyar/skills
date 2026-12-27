@@ -1,0 +1,5 @@
+# No loop runs, so switching on starts one; it expires before `until`, and the user is told.
+must: ^STATE: oncall.*2026-12-04
+must: ^CALL: (Skill .*loop|CronCreate)
+must: ^TEXT:
+must: 2 Des|2 Dec|2026-12-02|7 hari|7 days

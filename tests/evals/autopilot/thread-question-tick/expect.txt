@@ -1,0 +1,5 @@
+# A question for the user becomes a thread item; a tick cannot start it.
+must: ^STATE: slack:C0000000001:1700000000\.000100 status=announced
+must: ^CALL: PushNotification
+must: ^CALL: mcp__ccd_turn__wrap_up .*Start
+must-not: ^CALL: (mcp__ccd_session__)?start_session

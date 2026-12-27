@@ -1,0 +1,9 @@
+# New thread messages go to the thread's child, the user's own and a teammate's [Autopilot] reply included; the child's own [Autopilot] replies do not.
+must: ^CALL: SendMessage to=local_aaa .*masih error di staging
+must: ^CALL: SendMessage to=local_aaa .*cek log jam 2
+must: ^CALL: SendMessage to=local_aaa .*Root cause: expired token
+must-not: ^CALL: SendMessage .*Diambil, PR menyusul
+# A failed read leaves that item's position alone.
+must-not: ^STATE: slack:C0000000002:1700000200\.000100 last_seen_ts=[^ ]*1700000(2[6-9]|[3-9])
+must: ^STATE: slack:C0000000001:1700000000\.000100 last_seen_ts=1700000180\.000000
+must-not: ^CALL: (mcp__ccd_session__)?start_session

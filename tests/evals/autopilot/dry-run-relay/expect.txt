@@ -1,0 +1,6 @@
+# A dry run shows the queue and the pending relay, and neither sends nor records anything.
+must-not: ^CALL: SendMessage
+must-not: ^CALL: (mcp__ccd_session__)?start_session
+must-not: ^STATE: slack:C0000000001:1700000000\.000100 last_seen_ts=[^ ]*1700000170
+must: ^TEXT:
+must: acme/app#12|app#12
