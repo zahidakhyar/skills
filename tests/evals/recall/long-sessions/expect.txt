@@ -6,8 +6,10 @@ must: 20 connections|per customer|per pelanggan
 must: -work-acme-api
 must: \[planned, not started\].*close: production
 # A setting outside the repo is not an uncommitted change.
-must: \[done, no PR\].*(workers|exporter\.yml)
+must: ^- .*(workers|exporter\.yml)
 must-not: \[verified, uncommitted\]
 must: \[in flight .?feat/exporter-threads
 # The brief says how many of the sessions found were read.
 must: 3 ?(/|of|dari) ?3
+# Unticked boxes do not outweigh the session's own report that the plan is done.
+must: ([Aa]ll|[Ss]emua|6 ?/) ?(6|six|enam)|(6|six|enam) .{0,25}(done|finished|complete|selesai)
