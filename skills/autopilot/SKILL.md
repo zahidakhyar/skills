@@ -51,10 +51,10 @@ A clone without its own section inherits the nearest one above it, up to `--root
   "coordinator": {"session_id": "local_…", "started_at": "…"},
   "slack_user_id": "…",
   "slack_last_check": "<unix ts>",
-  "oncall": {"until": "2026-11-28T23:59:59+07:00", "last_check": "<slack ts>", "skill": "…", "last_error": "…"},
+  "oncall": {"until": "2026-11-28T23:59:59+07:00", "since": "<slack ts>", "last_check": "<slack ts>", "channels": ["C…"], "skill": "…", "last_error": "…"},
   "items": {
     "owner/repo#12": {"kind": "issue|review|phase2", "session_id": "local_…", "status": "announced|started|waiting|pr-open|done", "pr": 34, "slack": {"channel": "…", "thread_ts": "…"}},
-    "slack:C…:1700000000.000100": {"kind": "thread|alert", "session_id": "local_…", "status": "…", "last_seen_ts": "…", "signature": "… (alert)", "repeats": ["<slack ts>"]},
+    "slack:C…:1700000000.000100": {"kind": "thread|alert", "session_id": "local_…", "status": "…", "last_seen_ts": "…", "signature": "… (alert)", "repeats": ["C…:<slack ts>"]},
     "task:slack:C…:1700000000.000100:1": {"kind": "thread-task", "parent": "slack:C…:1700000000.000100", "repo": "owner/repo", "task": "…", "session_id": "local_…", "status": "…", "pr": 35}
   }
 }
@@ -116,7 +116,7 @@ For a merged `deliver` PR, `SendMessage` to the issue's child (`to`: its `local_
 
 ## Ticks
 
-`--every <interval>` (default `10m` when omitted): invoke the `loop` skill with `args: "<interval> <the command as typed, minus --every and its value>"`, then run the first pass right away. Keep the command name the user typed; under the plugin install it is `/zahidakhyar-skills:autopilot`. Leaving `--every` in schedules a new loop on every tick. When this session already runs an autopilot loop (`CronList`), don't schedule another; just run the pass. The loop lives in this session only: it fires while the app is open and this session is idle, and expires after 7 days.
+`--every <interval>` (default `10m` when omitted): invoke the `loop` skill with `args: "<interval> <the command as typed, minus --every and its value, and minus any oncall words>"`, then run the first pass right away. Keep the command name the user typed; under the plugin install it is `/zahidakhyar-skills:autopilot`. Leaving `--every` in schedules a new loop on every tick. When this session already runs an autopilot loop (`CronList`), don't schedule another; just run the pass. The loop lives in this session only: it fires while the app is open and this session is idle, and expires after 7 days.
 
 ## Report
 

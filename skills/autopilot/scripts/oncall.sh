@@ -24,7 +24,7 @@ usage: oncall.sh config [--root <dir>]
        oncall.sh classify --input <file with [{ts, text}]> [--root <dir>]
          prints [{ts, noise, signature}] in input order
          noise: first config pattern found in the text, case-insensitive, else null
-         signature: the text without links, ids and numbers (HTTP 4xx/5xx codes stay),
+         signature: the text without links, ids and numbers (error codes such as HTTP 500 or P2002 stay),
          equal for two firings of one error; null when no text is left
 USAGE
   exit 2
@@ -96,8 +96,8 @@ config() {
   if jq -e '.skill == null' <<<"$json" >/dev/null; then
     echo "## On-call in $f has no skill" >&2; exit 3
   fi
-  if git -C "$(dirname "$f")" ls-files --error-unmatch "$f" >/dev/null 2>&1; then
-    echo "$f is tracked by git, so ## On-call would be shared; move the section to $root/.claude/autopilot.md or another untracked one" >&2
+  if git -C "$(dirname "$f")" ls-files --error-unmatch "$(basename "$f")" >/dev/null 2>&1; then
+    echo "$f is tracked by git, so ## On-call would be shared; move the section to a .claude/autopilot.md outside any clone" >&2
     exit 5
   fi
   printf '%s\n' "$json"
@@ -120,10 +120,16 @@ classify() {
                | select(test("^(Thread: [0-9]+ repl|Reactions: )") | not)] | join("\n")
       | gsub("<[^>|]*\\|(?<l>[^>]*)>"; "\(.l)") | gsub("<[^>]*>"; "") | unescape
       | ascii_downcase
-      | gsub("(?<k>\\b(http(/[0-9.]+)?|status|code)[\\s:=]*)(?<c>[45][0-9]{2})\\b"; .k + (.c | protect_digits))
+      | gsub("https?://(?<h>[^/\\s]+)\\S*"; .h)
+      | gsub("(?<k>(http(/[0-9.]+)?|status|returned)[^0-9\\n]{0,10})(?<c>[45][0-9]{2})\\b"; .k + (.c | protect_digits))
+      | gsub("(?<k>code[^0-9a-z\\n]{0,5})(?<c>[0-9]{1,5})\\b"; .k + (.c | protect_digits))
+      | gsub("\\b(?<c>[a-z]{1,2}[0-9]{4,5})\\b"; .c | protect_digits)
       | gsub("\\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\b"; "#")
       | gsub("\\b(?=[a-f]*[0-9])[0-9a-f]{8,}\\b"; "#")
-      | gsub("[0-9]+"; "#") | shift_digits(65248) | gsub("\\s+"; " ")
+      | gsub("\\b(?=[a-z]*[0-9])[0-9a-z]{20,}\\b"; "#")
+      | gsub("[0-9]+([.,:][0-9]+)*"; "#")
+      | gsub("#(ms|[smhd])( #(ms|[smhd]))*\\b"; "#") | gsub("# ?(am|pm)\\b"; "#")
+      | shift_digits(65248) | gsub("\\s+"; " ")
       | gsub("^ | $"; "") | .[:300] | if . == "" then null else . end;
     [.[] | (.text // "") as $t | ($t | unescape | ascii_downcase) as $low
      | {ts, noise: (first($noise[] | select(. as $p | $low | index($p | ascii_downcase))) // null),

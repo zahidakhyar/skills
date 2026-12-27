@@ -95,6 +95,10 @@ git -C "$r/acme" add .claude/autopilot.md
 run_config "$r"
 [ "$code" = 5 ] || fail "config_tracked_file: exit $code"
 case "$err" in *"tracked by git"*) ;; *) fail "config_tracked_file: stderr '$err'" ;; esac
+mkdir -p "$tmp/linked"
+ln -s "$r/acme/.claude" "$tmp/linked/.claude"
+run_config "$tmp/linked"
+[ "$code" = 5 ] || fail "config_tracked_symlink: exit $code"
 
 # config_empty_section: a heading with no key lines → no channels, exit 3
 r="$tmp/empty"
@@ -133,7 +137,7 @@ run_classify '[{"ts":"1","text":"New error group detected: Timeout at 14:10, 7 e
   {"ts":"3","text":"New error group detected: NullPointer at 14:10, 7 events <https://x/1|acme-api>"},
   {"ts":"4","text":"Bare link <https://x/3> only"}]'
 printf '%s' "$out" | jq -e '.[0].signature == .[1].signature and .[0].signature != .[2].signature
-  and .[0].signature == "new error group detected: timeout at #:#, # events acme-api"
+  and .[0].signature == "new error group detected: timeout at #, # events acme-api"
   and .[3].signature == "bare link only"' >/dev/null \
   || fail "classify_signature_stable: $out"
 
@@ -162,6 +166,19 @@ run_classify '[{"ts":"1","text":"Errors &gt;=15 &amp; rising on api"},{"ts":"2",
 printf '%s' "$out" | jq -e '.[0].noise == "errors >=15 & rising" and .[1].signature == "errors > limit on api <prod>"' >/dev/null \
   || fail "classify_entities: $out ($(cat "$tmp/err"))"
 r="$tmp/cls"
+
+for pair in 'statusCode: 500|statusCode: 404' 'status_code=500|status_code=404' '\"status\": 500|\"status\": 404' \
+  '*Status:* 500|*Status:* 404' 'HTTP error 500|HTTP error 404' 'returned 502|returned 404' 'HTTP/1.1 500|HTTP/1.1 404' \
+  'Prisma P2002|Prisma P2025' 'E11000 dup|E50000 dup' 'exit code 137|exit code 1'; do
+  run_classify "[{\"ts\":\"1\",\"text\":\"${pair%|*}\"},{\"ts\":\"2\",\"text\":\"${pair#*|}\"}]"
+  printf '%s' "$out" | jq -e '.[0].signature != .[1].signature' >/dev/null || fail "classify_codes_differ: $pair: $out"
+done
+
+for pair in 'Value: 1.5%|Value: 2%' 'Open for 1m 3s|Open for 45s' 'took 1,204 ms|took 980 ms' 'at 7:03 AM|at 11:20 PM' \
+  'job 01HZX3K9QJ5W8Y2V7T4R6N1M0P|job 01J0ABCDE9QJ5W8Y2V7T4R6N1M' 'see https://x.io/a/9f?q=1|see https://x.io/b/Zk'; do
+  run_classify "[{\"ts\":\"1\",\"text\":\"${pair%|*}\"},{\"ts\":\"2\",\"text\":\"${pair#*|}\"}]"
+  printf '%s' "$out" | jq -e '.[0].signature == .[1].signature' >/dev/null || fail "classify_values_equal: $pair: $out"
+done
 
 # classify_empty_signature: no text → null signature, never ""
 run_classify '[{"ts":"1","text":""},{"ts":"2"},{"ts":"3","text":"<https://x/1>"}]'

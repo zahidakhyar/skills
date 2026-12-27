@@ -50,7 +50,7 @@ A new mention whose thread already has an item that is not `done` → relayed by
 
 From the child's last line only (step 3 of "One pass"), never its transcript: `needs-you: yes` → `waiting`; `done: yes` → `done`, relaying stops; otherwise its session state as for other kinds.
 
-**Idle close.** A `thread` or `alert` item with no new thread message for 3 days and a last line with `needs-you: no` becomes `done`. So does an `alert` item still `announced` with no child, 3 days after its last firing (its own ts or the newest in `repeats`): left open, it would swallow the next firing of that error. A child session is left as it is, not archived. The user can also close an item on a user turn by saying so.
+**Idle close.** A `thread` or `alert` item with no new thread message for 3 days and a last line with `needs-you: no` becomes `done`. So does an `alert` item still `announced` with no child, 3 days after its last firing (its own ts or the newest in `repeats`): left open, it would swallow the next firing of that error. Nobody triaged it, so name it in the pass text ("closed without triage: <alert link>"); that counts as new for step 8. A child session is left as it is, not archived. The user can also close an item on a user turn by saying so.
 
 ## `thread-task`
 
@@ -64,4 +64,4 @@ Its last line (PR URL, verdict or `blocked: …`) moves the item as for issues, 
 
 ## State fields
 
-Per item: `last_seen_ts` (`thread`, `alert`), `signature` and `repeats` (`alert`; `repeats` lists the ts of later firings), `parent`, `repo` and `task` (`thread-task`).
+Per item: `last_seen_ts` (`thread`, `alert`), `signature` and `repeats` (`alert`; `repeats` lists later firings as `<channel>:<ts>`), `parent`, `repo` and `task` (`thread-task`).
