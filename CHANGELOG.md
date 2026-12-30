@@ -4,6 +4,8 @@ All notable changes to this plugin are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-30
+
 ### Fixed
 
 - `heavy.sh` takes over a stale lock in Git Bash on Windows. Its `ps` has no start times, so a lock left by a killed run was never seen as stale and every later heavy command waited up to 2 hours. There it now records the holder's Windows PID instead.
@@ -222,7 +224,8 @@ All notable changes to this plugin are recorded here. The format follows [Keep a
 - Skills: `ship`, `pr-review`, `recheck`, `merged`, `release`, `orchestrate`, `learned`.
 - Bundled default review protocol for `pr-review` and `recheck`, overridable per repo with `REVIEW.md`.
 
-[Unreleased]: https://github.com/zahidakhyar/skills/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/zahidakhyar/skills/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/zahidakhyar/skills/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/zahidakhyar/skills/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/zahidakhyar/skills/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/zahidakhyar/skills/compare/v0.12.0...v0.13.0
