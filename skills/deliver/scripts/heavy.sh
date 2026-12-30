@@ -47,9 +47,12 @@ if [ -n "${HEAVY_LOCK_HELD:-}" ]; then
   esac
 fi
 
+# started <pid>: what tells a process from a later one with the same pid. Git
+# Bash's ps has no lstart, and the start time in /proc/<pid>/stat moves when
+# Windows corrects its clock, so there it is the Windows pid.
 started() {
   case "$OSTYPE" in
-    msys*|cygwin*) sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f20 || true ;;
+    msys*|cygwin*) cat "/proc/$1/winpid" 2>/dev/null || true ;;
     *) ps -o lstart= -p "$1" 2>/dev/null || true ;;
   esac
 }
