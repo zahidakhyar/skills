@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Use when reviewing a teammate's pull request for the first time — `/pr-review <PR>`, "review PR #123", "tolong review PR-nya Budi", "ada PR yang minta review", "cek PR tim", "review requested". Not for a PR already reviewed once (that is `/recheck`) and not for your own unpushed changes (`/shipit` runs its own gate).
+description: 'Use when reviewing a teammate''s pull request for the first time — `/pr-review <PR>`, "review PR #123", "tolong review PR-nya Budi", "ada PR yang minta review", "cek PR tim", "review requested". Not for a PR already reviewed once (that is `/recheck`) and not for your own unpushed changes (`/shipit` runs its own gate).'
 ---
 
 # PR Review

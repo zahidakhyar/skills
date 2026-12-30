@@ -1,6 +1,6 @@
 ---
 name: deliver
-description: Use when the user hands over one task to be finished end to end with real E2E proof, locally and again on dev after merge — `/deliver <task | #issue | issue URL>`, `/deliver continue [PR] [--with <PR URL> ...]`, "deliver", "kerjakan sampai beres", "sampai test E2E", "jangan bilang selesai sebelum dites", "sudah merge, cek di dev", "sudah merge, test di dev". Not for building in several repos or from several plans at once (that is `orchestrate`).
+description: 'Use when the user hands over one task to be finished end to end with real E2E proof, locally and again on dev after merge — `/deliver <task | #issue | issue URL>`, `/deliver continue [PR] [--with <PR URL> ...]`, "deliver", "kerjakan sampai beres", "sampai test E2E", "jangan bilang selesai sebelum dites", "sudah merge, cek di dev", "sudah merge, test di dev". Not for building in several repos or from several plans at once (that is `orchestrate`).'
 ---
 
 # Deliver
