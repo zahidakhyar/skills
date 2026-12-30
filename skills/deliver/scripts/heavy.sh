@@ -47,7 +47,12 @@ if [ -n "${HEAVY_LOCK_HELD:-}" ]; then
   esac
 fi
 
-started() { ps -o lstart= -p "$1" 2>/dev/null || true; }
+started() {
+  case "$OSTYPE" in
+    msys*|cygwin*) sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f20 || true ;;
+    *) ps -o lstart= -p "$1" 2>/dev/null || true ;;
+  esac
+}
 
 # claim <path>: create the file only if it is not there yet. Bash opens it
 # with O_EXCL itself, so exactly one caller wins.
@@ -67,8 +72,9 @@ is_stale() {
   { IFS= read -r pid; IFS= read -r start; } <"$info" 2>/dev/null || return 1
   if kill -0 "$pid" 2>/dev/null; then
     now="$(started "$pid")"
-    # Same process, or ps printed nothing for a pid that is still there.
-    if [ "$now" = "$start" ] || { [ -z "$now" ] && kill -0 "$pid" 2>/dev/null; }; then
+    # Same process, no start time on record, or none readable for a pid that
+    # is still there.
+    if [ -z "$start" ] || [ "$now" = "$start" ] || { [ -z "$now" ] && kill -0 "$pid" 2>/dev/null; }; then
       return 1
     fi
   fi
@@ -76,7 +82,7 @@ is_stale() {
   # simply have finished meanwhile, with the next holder already in place. A
   # holder that ends normally removes its info before it exits, so the lock is
   # stale only if info still names that same holder.
-  [ "$(sed -n '1,2p' "$info" 2>/dev/null)" = "$pid"$'\n'"$start" ]
+  [ "$(sed -n '1,2p' "$info" 2>/dev/null)" = "$(printf '%s\n%s' "$pid" "$start")" ]
 }
 
 take_over() {

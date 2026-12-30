@@ -34,11 +34,29 @@ start=$SECONDS
 "$script" true 2>/dev/null || fail "stale dead pid: run failed"
 [ $((SECONDS - start)) -le 2 ] || fail "stale dead pid: took too long"
 
+# stale dead pid with no recorded start time (a ps without lstart, Git Bash)
+true &
+dead=$!
+wait "$dead"
+mkdir -p "$HEAVY_LOCK"
+printf '%s\n\nold\n' "$dead" >"$HEAVY_LOCK/info"
+HEAVY_WAIT_MAX=2 "$script" true 2>/dev/null || fail "stale dead pid without start time: run failed"
+rm -rf "$HEAVY_LOCK"
+
+# a live holder with no recorded start time keeps the lock
+mkdir -p "$HEAVY_LOCK"
+printf '%s\n\nold\n' "$$" >"$HEAVY_LOCK/info"
+rc=0
+HEAVY_WAIT_MAX=1 "$script" true 2>/dev/null || rc=$?
+[ "$rc" = "124" ] || fail "live holder without start time: exit $rc, want 124"
+rm -rf "$HEAVY_LOCK"
+
 # stale reused pid (alive, different start time)
 mkdir -p "$HEAVY_LOCK"
 printf '%s\nThu Jan  1 00:00:00 1970\nold\n' "$$" >"$HEAVY_LOCK/info"
 start=$SECONDS
-"$script" true 2>/dev/null || fail "stale reused pid: run failed"
+HEAVY_WAIT_MAX=5 "$script" true 2>/dev/null || fail "stale reused pid: run failed"
+rm -rf "$HEAVY_LOCK"
 [ $((SECONDS - start)) -le 2 ] || fail "stale reused pid: took too long"
 
 # releases on signal
