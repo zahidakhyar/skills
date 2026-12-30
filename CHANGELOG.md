@@ -4,6 +4,8 @@ All notable changes to this plugin are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-30
+
 ### Fixed
 
 - `deliver`, `pr-review`, `recheck` and `merged` show Claude their full description again. The unquoted YAML value was cut at the first ` #` (as in `review PR #123`), so the trigger phrases after it were lost.
@@ -228,7 +230,8 @@ All notable changes to this plugin are recorded here. The format follows [Keep a
 - Skills: `ship`, `pr-review`, `recheck`, `merged`, `release`, `orchestrate`, `learned`.
 - Bundled default review protocol for `pr-review` and `recheck`, overridable per repo with `REVIEW.md`.
 
-[Unreleased]: https://github.com/zahidakhyar/skills/compare/v0.15.1...HEAD
+[Unreleased]: https://github.com/zahidakhyar/skills/compare/v0.15.2...HEAD
+[0.15.2]: https://github.com/zahidakhyar/skills/compare/v0.15.1...v0.15.2
 [0.15.1]: https://github.com/zahidakhyar/skills/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/zahidakhyar/skills/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/zahidakhyar/skills/compare/v0.13.0...v0.14.0
