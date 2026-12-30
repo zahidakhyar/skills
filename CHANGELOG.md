@@ -4,6 +4,10 @@ All notable changes to this plugin are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- `heavy.sh` takes over a stale lock in Git Bash on Windows. Its `ps` has no start times, so a lock left by a killed run was never seen as stale and every later heavy command waited up to 2 hours. There it now records the holder's Windows PID instead.
+
 ## [0.15.0] - 2026-12-27
 
 ### Added
