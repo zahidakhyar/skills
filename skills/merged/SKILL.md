@@ -1,6 +1,6 @@
 ---
 name: merged
-description: Use when a pull request has just been merged and the local checkout still carries its leftovers — the user says "sudah ku merge, cleanup", "PR-nya sudah merge, bersihin", "cleanup branch", "post-merge cleanup", or types `/merged [PR number | branch ...] [--close-issues | --keep-issues] [--dry-run]`, also for several PRs at once ("keduanya sudah merge"). Also use right after a hotfix PR to main is merged, when dev may need a back-merge check, and when a merged PR's `Closes #N` did not close the issue because the PR targeted a non-default branch, or when a PR is merged and the user asks what to do next ("habis ini ngapain"). Not for merging the PR itself.
+description: 'Use when a pull request has just been merged and the local checkout still carries its leftovers — the user says "sudah ku merge, cleanup", "PR-nya sudah merge, bersihin", "cleanup branch", "post-merge cleanup", or types `/merged [PR number | branch ...] [--close-issues | --keep-issues] [--dry-run]`, also for several PRs at once ("keduanya sudah merge"). Also use right after a hotfix PR to main is merged, when dev may need a back-merge check, and when a merged PR''s `Closes #N` did not close the issue because the PR targeted a non-default branch, or when a PR is merged and the user asks what to do next ("habis ini ngapain"). Not for merging the PR itself.'
 ---
 
 # Merged

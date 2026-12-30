@@ -4,6 +4,10 @@ All notable changes to this plugin are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- `deliver`, `pr-review`, `recheck` and `merged` show Claude their full description again. The unquoted YAML value was cut at the first ` #` (as in `review PR #123`), so the trigger phrases after it were lost.
+
 ## [0.15.1] - 2026-12-30
 
 ### Fixed
