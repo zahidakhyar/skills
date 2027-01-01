@@ -77,6 +77,7 @@ Plugin skills are namespaced: `/zahidakhyar-skills:shipit`, `/zahidakhyar-skills
 | [`deliver`](#deliver) | One task end to end, with E2E proof locally and on dev |
 | [`autopilot`](#autopilot) | Your assistant: picks up issues, review requests and Slack threads, one session each |
 | [`visual-qa`](#visual-qa) | Check changed web UI at four viewport widths before a PR |
+| [`datatable-tanstack`](#datatable-tanstack) | Build or debug a data table with TanStack Table, shadcn/ui and TanStack Query |
 | [`recall`](#recall) | Pick earlier work back up, or see where it stands now |
 | [`learned`](#learned) | Save what this session taught Claude to memory |
 
@@ -382,6 +383,10 @@ Screenshots every route the branch changed at four widths and has an independent
 - Fixes every P1 and P2, recaptures everything, and asks a new reviewer, up to 3 rounds. Ends with `PASS`, `FAIL` or `UNVERIFIED`; screenshots stay in `.visual-qa/<branch>/`, excluded from git.
 - `--no-fix` reviews only, one round, no commits: `pr-review` uses it on a teammate's PR.
 - `shipit` runs it in its gate for web UI changes. Web only: Expo / React Native screens are skipped.
+
+### datatable-tanstack
+
+Patterns for data tables in React / Next.js with TanStack Table v8, shadcn/ui and TanStack Query: schema, query layer, columns, table state and rendering each in their own file, with server-side sorting, filtering, pagination and row selection. Claude picks it up when a task builds or changes such a table.
 
 ## Per-repo configuration
 
