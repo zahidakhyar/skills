@@ -6,7 +6,7 @@ All notable changes to this plugin are recorded here. The format follows [Keep a
 
 ### Added
 
-- `datatable-tanstack`: patterns for data tables with TanStack Table, shadcn/ui and TanStack Query.
+- `datatable-tanstack`: patterns for data tables in projects that already use TanStack Table v8, with shadcn/ui and TanStack Query.
 
 ### Fixed
 

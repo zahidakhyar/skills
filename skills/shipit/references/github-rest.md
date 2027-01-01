@@ -47,7 +47,21 @@ Bodies always come from a file: `-F body=@<file>`.
 | `gh issue close <N> --comment` | the comment call above, then `gh api -X PATCH 'repos/{owner}/{repo}/issues/<N>' -f state=closed -f state_reason=completed` |
 | `gh release create <tag> --verify-tag --notes-file <file>` | `gh api 'repos/{owner}/{repo}/git/ref/tags/<tag>'` must succeed, then `gh api 'repos/{owner}/{repo}/releases' -f tag_name=<tag> -f name=<tag> -F body=@<file> -q .html_url` |
 
-## No REST form
+## Cloud-only routes
 
-- Draft ↔ ready on an existing PR (`gh pr ready`), resolving a review thread, and project boards exist only in GraphQL. A GitHub tool of this session (`mcp__github__*`) that does it → use that. None → do not try another route: put it in the output as a step for the user, with the PR or thread link.
-- A new PR that must be a draft needs no toggle: pass `-F draft=true` when creating it.
+GitHub's own REST API has no form for these. The cloud session's proxy adds them, and its GraphQL 403 message names them; on a local machine they answer 404, so use the `gh` command there.
+
+| Instead of | Use |
+|---|---|
+| the `reviewThreads` query | `gh api 'repos/{owner}/{repo}/pulls/<N>/ccr/review_threads'` (match `comment_ids` with the REST comment ids) |
+| `resolveReviewThread` | `gh api -X POST 'repos/{owner}/{repo}/pulls/<N>/ccr/comments/<comment id>/resolve'` |
+| `gh pr ready <N>` | `gh api -X POST 'repos/{owner}/{repo}/pulls/<N>/ccr/ready_for_review'` |
+| `gh pr ready <N> --undo` | `gh api -X POST 'repos/{owner}/{repo}/pulls/<N>/ccr/convert_to_draft'` |
+
+The 403 message lists a different route → follow the message. A route fails → use a GitHub tool of this session (`mcp__github__*`) that does the same. None → put it in the output as a step for the user, with the PR or thread link.
+
+A new PR that must be a draft needs no toggle: pass `-F draft=true` when creating it.
+
+## No form at all
+
+Project boards (`gh project *`) exist only in GraphQL. Put the change in the output as a step for the user.

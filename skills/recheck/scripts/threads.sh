@@ -11,24 +11,33 @@
 # has been through a few review rounds gets there.
 #
 # Claude Code cloud sessions block GraphQL. There, list/all build the threads from
-# REST: isResolved and isOutdated are null (REST does not expose them), the id is
-# rest:<PR>:<first comment id>, and reply accepts that id. resolve exits 3 on it.
+# REST, with an id like rest:<PR>:<first comment id> that reply and resolve accept.
+# The resolved state and resolving come from the session proxy's own ccr/ routes.
+# Without them isResolved is null and resolve exits 3. isOutdated is always null.
 set -euo pipefail
 
 cmd="${1:?usage: threads.sh list|all <PR> | resolve <thread-id> | reply <thread-id> <body>}"
 
 rest_threads() { # rest_threads <owner/repo> <PR>
-  gh api --paginate "repos/$1/pulls/$2/comments" | jq -sc --arg pr "$2" '
+  local states
+  if ! states=$(gh api --paginate "repos/$1/pulls/$2/ccr/review_threads" 2>/dev/null \
+    | jq -sc '[.. | objects | select(has("comment_ids")) | {resolved, ids: (.comment_ids | map(tostring))}]'); then
+    states='[]'
+  fi
+  gh api --paginate "repos/$1/pulls/$2/comments" | jq -sc --arg pr "$2" --argjson states "$states" '
+    def resolved($ids): [$states[] | select(any(.ids[]; IN($ids[]))) | .resolved][0];
     add // [] | group_by(.in_reply_to_id // .id)
     | map(sort_by(.created_at) | (map(select(.in_reply_to_id == null))[0] // .[0]) as $first | {
-        id: "rest:\($pr):\($first.in_reply_to_id // $first.id)", isResolved: null, isOutdated: null,
+        id: "rest:\($pr):\($first.in_reply_to_id // $first.id)", isResolved: resolved(map(.id | tostring)), isOutdated: null,
         path: $first.path, line: $first.line, originalLine: $first.original_line, url: $first.html_url,
         comments: {nodes: map({databaseId: .id, author: {login: .user.login}, body, createdAt: .created_at})}})'
 }
 
 case "$cmd:${2:-}" in
   resolve:rest:*)
-    echo "resolving a thread needs GraphQL, which this session cannot reach: use a GitHub tool or resolve it on github.com" >&2
+    IFS=: read -r _ pr comment <<<"$2"
+    gh api -X POST "repos/{owner}/{repo}/pulls/$pr/ccr/comments/$comment/resolve" && exit 0
+    echo "could not resolve this thread without GraphQL: use a GitHub tool or resolve it on github.com" >&2
     exit 3 ;;
   reply:rest:*)
     IFS=: read -r _ pr comment <<<"$2"
@@ -66,7 +75,9 @@ if ! out=$(gh api graphql --paginate -F pr="$PR" \
           id isResolved isOutdated path line originalLine
           comments(first:100){ nodes{ databaseId author{login} body createdAt } } } } } } }' 2>"$err"); then
   if grep -q 'GraphQL is not available' "$err" || [[ "$out" == *"GraphQL is not available"* ]]; then
-    rest_threads "$repo" "$PR"
+    filter='.'
+    [ "$cmd" = "list" ] && filter='map(select(.isResolved != true))'
+    rest_threads "$repo" "$PR" | jq -c "$filter"
     exit 0
   fi
   cat "$err" >&2

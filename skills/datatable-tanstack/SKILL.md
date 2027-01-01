@@ -1,13 +1,13 @@
 ---
 name: datatable-tanstack
-description: Use when building any data table in a React/Next.js project using TanStack Table (v8), shadcn/ui Table components, TanStack Query for server data, with sorting, filtering, pagination, and row selection. Use for creating new tables, adding columns, implementing server-side operations, or debugging table behavior.
+description: Use when building, extending or debugging a data table in a React/Next.js project that already has `@tanstack/react-table` v8 in package.json, with shadcn/ui Table components and TanStack Query — sorting, filtering, pagination, row selection, server-side operations. Not for a plain shadcn/ui `Table` with no such needs, and not for TanStack Table v9.
 ---
 
 # DataTable: TanStack Table + shadcn/ui + TanStack Query
 
 ## Overview
 
-All data tables must use `@tanstack/react-table` for state & logic, shadcn/ui `Table*` primitives for accessible markup, and `@tanstack/react-query` for async data fetching. Follow SOLID principles — each concern lives in its own layer.
+For projects already on `@tanstack/react-table` v8; do not add the library just to follow this skill, and check `package.json` first, since v9 has a different API. Here data tables use `@tanstack/react-table` for state & logic, shadcn/ui `Table*` primitives for accessible markup, and `@tanstack/react-query` for async data fetching. Follow SOLID principles — each concern lives in its own layer.
 
 ## Layer Architecture (SOLID)
 
@@ -190,6 +190,7 @@ import {
   getCoreRowModel,
   getSortedRowModel,
   useReactTable,
+  type OnChangeFn,
   type SortingState,
   type RowSelectionState,
 } from "@tanstack/react-table";
@@ -203,6 +204,16 @@ export const useUsersTable = () => {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+
+  const handleGlobalFilterChange = (value: string) => {
+    setGlobalFilter(value);
+    setPage(0);
+  };
+
+  const handleSortingChange: OnChangeFn<SortingState> = (updater) => {
+    setSorting(updater);
+    setPage(0);
+  };
 
   const queryParams = {
     page,
@@ -221,10 +232,11 @@ export const useUsersTable = () => {
   const table = useReactTable({
     data: data?.data ?? [],
     columns: userColumns,
+    getRowId: (row) => row.id,
     pageCount: data?.pageCount ?? -1,
     state: { sorting, globalFilter, rowSelection, pagination: { pageIndex: page, pageSize } },
-    onSortingChange: setSorting,
-    onGlobalFilterChange: setGlobalFilter,
+    onSortingChange: handleSortingChange,
+    onGlobalFilterChange: handleGlobalFilterChange,
     onRowSelectionChange: setRowSelection,
     onPaginationChange: (updater) => {
       const next = typeof updater === "function"
@@ -244,7 +256,7 @@ export const useUsersTable = () => {
     isLoading,
     isError,
     globalFilter,
-    setGlobalFilter,
+    setGlobalFilter: handleGlobalFilterChange,
     selectedCount: Object.keys(rowSelection).length,
   };
 };
@@ -468,6 +480,8 @@ const ColumnVisibilityToggle = ({ table }: { table: Table<unknown> }) => (
 |---|---|
 | Fetching inside the DataTable component | Move to `useQuery` in the custom hook |
 | Column definitions inside component render | Extract to `columns.tsx` — stable reference prevents re-renders |
+| Row selection without `getRowId` | Set `getRowId: (row) => row.id`, or the selection follows the row index across pages |
+| Search or sort that keeps the current page | Reset `page` to 0 in both handlers; `manualPagination` disables the automatic reset |
 | `manualPagination: true` without `pageCount` | Always pass `pageCount` from server response |
 | Forgetting `placeholderData: (prev) => prev` | Users see empty flash between pages |
 | `any` in `ColumnDef` | Use `ColumnDef<YourType>` and `getValue<Type>()` |

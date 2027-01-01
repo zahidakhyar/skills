@@ -27,6 +27,10 @@ case "$*" in
     if [ -n "${GQL_ERROR:-}" ]; then echo "gh: $GQL_ERROR (HTTP 403)" >&2; exit 1; fi
     case "$*" in *--paginate*) cat "$PAGES" ;; *) echo '{"data":{}}' ;; esac ;;
   "api --paginate repos/o/r/pulls/7/comments") cat "$REST" ;;
+  "api --paginate repos/o/r/pulls/7/ccr/review_threads")
+    [ -n "${CCR:-}" ] || { echo '{"message":"Not Found"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+    printf '%s\n' "$CCR" ;;
+  "api -X POST repos/{owner}/{repo}/pulls/7/ccr/comments/11/resolve") [ -n "${CCR:-}" ] || exit 1 ;;
   "api repos/{owner}/{repo}/pulls/7/comments/11/replies "*) echo "https://example.com/r" ;;
   *) echo "unexpected gh call: $*" >&2; exit 1 ;;
 esac
@@ -82,6 +86,16 @@ GQL_ERROR="$blocked" "$script" reply rest:7:11 "still broken" >/dev/null
 grep -q -- '-f body=still broken' "$GH_LOG" || fail "rest reply: body missing"
 rc=0; GQL_ERROR="$blocked" "$script" resolve rest:7:11 2>/dev/null || rc=$?
 [ "$rc" = 3 ] || fail "rest resolve: exit $rc, want 3"
+
+# the proxy's own routes: resolved state is known, list drops resolved threads, resolve works
+for ccr in '[{"comment_ids":[11,13],"resolved":true},{"comment_ids":[12],"resolved":false}]' \
+  '{"review_threads":[{"comment_ids":["11","13"],"resolved":true},{"comment_ids":["12"],"resolved":false}]}'; do
+  got=$(CCR="$ccr" GQL_ERROR="$blocked" "$script" list 7 | jq -c 'map([.id, .isResolved])')
+  [ "$got" = '[["rest:7:12",false]]' ] || fail "ccr list: $got"
+  got=$(CCR="$ccr" GQL_ERROR="$blocked" "$script" all 7 | jq -c 'map([.id, .isResolved])')
+  [ "$got" = '[["rest:7:11",true],["rest:7:12",false]]' ] || fail "ccr all: $got"
+done
+CCR=1 GQL_ERROR="$blocked" "$script" resolve rest:7:11 || fail "ccr resolve: failed"
 
 # any other GraphQL error stays an error
 rc=0; GQL_ERROR="Bad credentials" "$script" list 7 >/dev/null 2>&1 || rc=$?
