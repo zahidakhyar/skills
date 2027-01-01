@@ -12,8 +12,8 @@
 #
 # Claude Code cloud sessions block GraphQL. There, list/all build the threads from
 # REST, with an id like rest:<PR>:<first comment id> that reply and resolve accept.
-# The resolved state and resolving come from the session proxy's own ccr/ routes.
-# Without them isResolved is null and resolve exits 3. isOutdated is always null.
+# The thread state and resolving come from the session proxy's own ccr/ routes.
+# Without them isResolved and isOutdated are null and resolve exits 3.
 set -euo pipefail
 
 cmd="${1:?usage: threads.sh list|all <PR> | resolve <thread-id> | reply <thread-id> <body>}"
@@ -21,14 +21,14 @@ cmd="${1:?usage: threads.sh list|all <PR> | resolve <thread-id> | reply <thread-
 rest_threads() { # rest_threads <owner/repo> <PR>
   local states
   if ! states=$(gh api --paginate "repos/$1/pulls/$2/ccr/review_threads" 2>/dev/null \
-    | jq -sc '[.. | objects | select(has("comment_ids")) | {resolved, ids: (.comment_ids | map(tostring))}]'); then
+    | jq -sc '[.. | objects | select(has("comment_ids")) | {resolved, outdated, ids: (.comment_ids | map(tostring))}]'); then
     states='[]'
   fi
   gh api --paginate "repos/$1/pulls/$2/comments" | jq -sc --arg pr "$2" --argjson states "$states" '
-    def resolved($ids): [$states[] | select(any(.ids[]; IN($ids[]))) | .resolved][0];
+    def state($ids): [$states[] | select(any(.ids[]; IN($ids[])))][0];
     add // [] | group_by(.in_reply_to_id // .id)
     | map(sort_by(.created_at) | (map(select(.in_reply_to_id == null))[0] // .[0]) as $first | {
-        id: "rest:\($pr):\($first.in_reply_to_id // $first.id)", isResolved: resolved(map(.id | tostring)), isOutdated: null,
+        id: "rest:\($pr):\($first.in_reply_to_id // $first.id)", isResolved: state(map(.id | tostring)).resolved, isOutdated: state(map(.id | tostring)).outdated,
         path: $first.path, line: $first.line, originalLine: $first.original_line, url: $first.html_url,
         comments: {nodes: map({databaseId: .id, author: {login: .user.login}, body, createdAt: .created_at})}})'
 }

@@ -88,13 +88,11 @@ rc=0; GQL_ERROR="$blocked" "$script" resolve rest:7:11 2>/dev/null || rc=$?
 [ "$rc" = 3 ] || fail "rest resolve: exit $rc, want 3"
 
 # the proxy's own routes: resolved state is known, list drops resolved threads, resolve works
-for ccr in '[{"comment_ids":[11,13],"resolved":true},{"comment_ids":[12],"resolved":false}]' \
-  '{"review_threads":[{"comment_ids":["11","13"],"resolved":true},{"comment_ids":["12"],"resolved":false}]}'; do
-  got=$(CCR="$ccr" GQL_ERROR="$blocked" "$script" list 7 | jq -c 'map([.id, .isResolved])')
-  [ "$got" = '[["rest:7:12",false]]' ] || fail "ccr list: $got"
-  got=$(CCR="$ccr" GQL_ERROR="$blocked" "$script" all 7 | jq -c 'map([.id, .isResolved])')
-  [ "$got" = '[["rest:7:11",true],["rest:7:12",false]]' ] || fail "ccr all: $got"
-done
+ccr='[{"resolved":true,"outdated":true,"path":"a.ts","line":null,"comment_ids":[11,13]},{"resolved":false,"outdated":false,"path":"b.ts","line":3,"comment_ids":[12]}]'
+got=$(CCR="$ccr" GQL_ERROR="$blocked" "$script" list 7 | jq -c 'map([.id, .isResolved, .isOutdated])')
+[ "$got" = '[["rest:7:12",false,false]]' ] || fail "ccr list: $got"
+got=$(CCR="$ccr" GQL_ERROR="$blocked" "$script" all 7 | jq -c 'map([.id, .isResolved, .isOutdated])')
+[ "$got" = '[["rest:7:11",true,true],["rest:7:12",false,false]]' ] || fail "ccr all: $got"
 CCR=1 GQL_ERROR="$blocked" "$script" resolve rest:7:11 || fail "ccr resolve: failed"
 
 # any other GraphQL error stays an error

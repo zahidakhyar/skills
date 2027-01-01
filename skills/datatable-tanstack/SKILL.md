@@ -481,6 +481,7 @@ const ColumnVisibilityToggle = ({ table }: { table: Table<unknown> }) => (
 | Fetching inside the DataTable component | Move to `useQuery` in the custom hook |
 | Column definitions inside component render | Extract to `columns.tsx` — stable reference prevents re-renders |
 | Row selection without `getRowId` | Set `getRowId: (row) => row.id`, or the selection follows the row index across pages |
+| Bulk action on `table.getSelectedRowModel()` with `manualPagination` | It only holds loaded rows. Use the ids in `Object.keys(rowSelection)`, or clear the selection when the filter changes |
 | Search or sort that keeps the current page | Reset `page` to 0 in both handlers; `manualPagination` disables the automatic reset |
 | `manualPagination: true` without `pageCount` | Always pass `pageCount` from server response |
 | Forgetting `placeholderData: (prev) => prev` | Users see empty flash between pages |
