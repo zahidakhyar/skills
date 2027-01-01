@@ -4,17 +4,19 @@ All notable changes to this plugin are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.16.0] - 2027-01-01
+
 ### Added
 
-- `datatable-tanstack`: patterns for data tables in projects that already use TanStack Table v8, with shadcn/ui and TanStack Query.
+- `datatable-tanstack`: patterns for data tables in projects that already use TanStack Table v8, with shadcn/ui and TanStack Query. (#83)
 
 ### Fixed
 
-- `shipit`, `pr-review`, `recheck`, `merged`, `release`, `deliver` and `recall` work in Claude Code cloud sessions, where GitHub's GraphQL API is blocked. They switch to the REST forms in `skills/shipit/references/github-rest.md`, and the `recheck` scripts fall back to REST on their own.
-- `shipit` finds `dev` or `develop` in a clone that fetched only one branch, instead of targeting the default branch.
-- `recheck` no longer reports an empty delta in a clone that fetched only the PR branch.
-- `release` runs without `rtk` installed.
-- `visual-qa` uses the browser that cloud sessions ship with instead of downloading one.
+- `shipit`, `pr-review`, `recheck`, `merged`, `release`, `deliver` and `recall` work in Claude Code cloud sessions, where GitHub's GraphQL API is blocked. They switch to the REST forms in `skills/shipit/references/github-rest.md`, and the `recheck` scripts fall back to REST on their own. (#83)
+- `shipit` finds `dev` or `develop` in a clone that fetched only one branch, instead of targeting the default branch. (#83)
+- `recheck` no longer reports an empty delta in a clone that fetched only the PR branch. (#83)
+- `release` runs without `rtk` installed. (#83)
+- `visual-qa` uses the browser that cloud sessions ship with instead of downloading one. (#83)
 
 ## [0.15.2] - 2026-12-30
 
@@ -242,7 +244,8 @@ All notable changes to this plugin are recorded here. The format follows [Keep a
 - Skills: `ship`, `pr-review`, `recheck`, `merged`, `release`, `orchestrate`, `learned`.
 - Bundled default review protocol for `pr-review` and `recheck`, overridable per repo with `REVIEW.md`.
 
-[Unreleased]: https://github.com/zahidakhyar/skills/compare/v0.15.2...HEAD
+[Unreleased]: https://github.com/zahidakhyar/skills/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/zahidakhyar/skills/compare/v0.15.2...v0.16.0
 [0.15.2]: https://github.com/zahidakhyar/skills/compare/v0.15.1...v0.15.2
 [0.15.1]: https://github.com/zahidakhyar/skills/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/zahidakhyar/skills/compare/v0.14.0...v0.15.0
