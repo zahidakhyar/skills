@@ -9,9 +9,32 @@
 #
 # list/all walk every page: GraphQL caps a connection at 100 nodes and a PR that
 # has been through a few review rounds gets there.
+#
+# Claude Code cloud sessions block GraphQL. There, list/all build the threads from
+# REST: isResolved and isOutdated are null (REST does not expose them), the id is
+# rest:<PR>:<first comment id>, and reply accepts that id. resolve exits 3 on it.
 set -euo pipefail
 
 cmd="${1:?usage: threads.sh list|all <PR> | resolve <thread-id> | reply <thread-id> <body>}"
+
+rest_threads() { # rest_threads <owner/repo> <PR>
+  gh api --paginate "repos/$1/pulls/$2/comments" | jq -sc --arg pr "$2" '
+    add // [] | group_by(.in_reply_to_id // .id)
+    | map(sort_by(.created_at) | (map(select(.in_reply_to_id == null))[0] // .[0]) as $first | {
+        id: "rest:\($pr):\($first.in_reply_to_id // $first.id)", isResolved: null, isOutdated: null,
+        path: $first.path, line: $first.line, originalLine: $first.original_line, url: $first.html_url,
+        comments: {nodes: map({databaseId: .id, author: {login: .user.login}, body, createdAt: .created_at})}})'
+}
+
+case "$cmd:${2:-}" in
+  resolve:rest:*)
+    echo "resolving a thread needs GraphQL, which this session cannot reach: use a GitHub tool or resolve it on github.com" >&2
+    exit 3 ;;
+  reply:rest:*)
+    IFS=: read -r _ pr comment <<<"$2"
+    gh api "repos/{owner}/{repo}/pulls/$pr/comments/$comment/replies" -f body="${3:?body required}" -q .html_url
+    exit 0 ;;
+esac
 
 case "$cmd" in
   resolve)
@@ -27,11 +50,13 @@ case "$cmd" in
 esac
 
 PR="${2:?PR number required}"
-repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+repo=$(gh api 'repos/{owner}/{repo}' -q .full_name)
+err=$(mktemp)
+trap 'rm -f "$err"' EXIT
 
 # --paginate follows pageInfo.endCursor and prints one JSON document per page;
 # jq -s merges them back into a single array.
-out=$(gh api graphql --paginate -F pr="$PR" \
+if ! out=$(gh api graphql --paginate -F pr="$PR" \
   -f owner="${repo%%/*}" -f name="${repo##*/}" -f query='
   query($owner:String!,$name:String!,$pr:Int!,$endCursor:String){
     repository(owner:$owner,name:$name){ pullRequest(number:$pr){
@@ -39,7 +64,14 @@ out=$(gh api graphql --paginate -F pr="$PR" \
         pageInfo{ hasNextPage endCursor }
         nodes{
           id isResolved isOutdated path line originalLine
-          comments(first:100){ nodes{ databaseId author{login} body createdAt } } } } } } }')
+          comments(first:100){ nodes{ databaseId author{login} body createdAt } } } } } } }' 2>"$err"); then
+  if grep -q 'GraphQL is not available' "$err" || [[ "$out" == *"GraphQL is not available"* ]]; then
+    rest_threads "$repo" "$PR"
+    exit 0
+  fi
+  cat "$err" >&2
+  exit 1
+fi
 
 filter='[.[].data.repository.pullRequest.reviewThreads.nodes[]]'
 [ "$cmd" = "list" ] && filter="$filter | map(select(.isResolved | not))"

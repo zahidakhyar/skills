@@ -27,8 +27,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$rest" in
-  " repo view") json='{"nameWithOwner":"o/r"}' ;;
-  " pr view 7") json=$(cat "$FIX/pr.json") ;;
+  " api repos/{owner}/{repo}") json='{"full_name":"o/r"}' ;;
+  " api repos/o/r/pulls/7") json=$(cat "$FIX/pr.json") ;;
   " api repos/o/r/issues/7/comments") json=$(cat "$FIX/issue_comments.json") ;;
   " api repos/o/r/pulls/7/reviews") json=$(cat "$FIX/reviews.json") ;;
   " api repos/o/r/pulls/7/comments") json=$(cat "$FIX/review_comments.json") ;;
@@ -58,7 +58,7 @@ B=$(commit src.txt "feature")
 C=$(commit fix.txt "fix review finding")
 
 fixtures() { # fixtures <head> <issue_comments> <reviews> <review_comments>
-  printf '{"baseRefName":"main","headRefOid":"%s"}\n' "$1" >"$FIX/pr.json"
+  printf '{"base":{"ref":"main"},"head":{"sha":"%s"}}\n' "$1" >"$FIX/pr.json"
   printf '%s\n' "$2" >"$FIX/issue_comments.json"
   printf '%s\n' "$3" >"$FIX/reviews.json"
   printf '%s\n' "$4" >"$FIX/review_comments.json"
@@ -161,5 +161,13 @@ out=$(state)
 want "base merge" .force_pushed false
 want "base merge" '.commits | length' 1
 want "base merge" .changed_files '["fix2.txt"]'
+
+# a clone that fetched only the PR branch (cloud session) still gets its delta
+git -C "$repo" push -q origin "$C:refs/heads/feat" "$C:refs/pull/7/head"
+git clone -q --single-branch --branch feat "$tmp/origin.git" "$tmp/single" 2>/dev/null
+fixtures "$C" '[]' "[$(marker_review "$B" 2026-01-01T00:00:00Z)]" '[]'
+out=$("$script" 7 "$tmp/single")
+want "single-branch clone" '.commits | length' 1
+want "single-branch clone" .changed_files '["fix.txt"]'
 
 [ "$fails" -eq 0 ] && echo "pr_state: all pass" || exit 1

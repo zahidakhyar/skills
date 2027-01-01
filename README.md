@@ -41,6 +41,10 @@ Start a new session afterwards. Check that it loaded:
 claude plugin details zahidakhyar-skills
 ```
 
+### For cloud sessions
+
+Claude Code cloud sessions load the plugins of your claude.ai account, not the ones installed on your machine. On [claude.ai/customize/plugins](https://claude.ai/customize/plugins), choose **Add > Add marketplace**, enter `zahidakhyar/skills`, turn on **Sync automatically**, and enable the plugin. Don't upload the plugin as a file: an upload is a fixed copy that never updates.
+
 ### For a whole project
 
 Commit this to the project's `.claude/settings.json`. Anyone who opens the project in Claude Code is offered the marketplace and the plugin, with no manual step:
@@ -411,6 +415,8 @@ Optional plugins. The skills skip the step when the plugin is missing:
 
 `code-review` and `security-review` are built into Claude Code.
 
+In a cloud session GitHub's GraphQL API is blocked, so the skills use the REST forms in [`github-rest.md`](skills/shipit/references/github-rest.md). Three things have no REST form and need a GitHub tool or a click: draft ↔ ready on an existing PR, resolving a review thread, and project boards. `orchestrate`, `autopilot` and `review-queue` start sessions through the desktop app and don't run in the cloud.
+
 ## Updating
 
 ```bash
@@ -428,6 +434,7 @@ Installed copies are cached per version (`~/.claude/plugins/cache/<marketplace>/
 | Every skill shows up twice | The skills are loaded from both the plugin and `~/.claude/skills/`. Keep only one (see [local setup](CONTRIBUTING.md#local-setup)) |
 | A change on `main` doesn't arrive | Check that `version` was bumped, then run `claude plugin marketplace update zahidakhyar` |
 | `gh: command not found` / `HTTP 401` | Install `gh` and run `gh auth login` |
+| `gh` says `GitHub GraphQL is not available` | You are in a cloud session. The skills switch to REST ([`github-rest.md`](skills/shipit/references/github-rest.md)); logging in again does not help |
 | `orchestrate` can't start sessions | It needs the Claude desktop app's Code tab |
 
 ## Contributing

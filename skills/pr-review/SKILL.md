@@ -9,6 +9,8 @@ First review of someone else's PR. It runs `code-review` and, when the diff call
 
 Argument: `/pr-review <PR number|URL> [--comment]`. `--comment` posts the review as soon as step 7 has built it, without showing the draft first. Missing PR → `gh pr list --search "review-requested:@me" --json number,title,author` and ask which one. Run inside the repo checkout; needs `gh` and `jq`.
 
+`gh` answers `HTTP 403: GitHub GraphQL is not available` (a Claude Code cloud session) → read `${CLAUDE_SKILL_DIR}/../shipit/references/github-rest.md` once and use its REST form of every `gh` command below. It is not an authentication error.
+
 ## 1. State
 
 ```bash

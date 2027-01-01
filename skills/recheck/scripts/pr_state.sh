@@ -19,9 +19,12 @@ set -euo pipefail
 PR="${1:?usage: pr_state.sh <PR> [repo-dir]}"
 cd "${2:-.}"
 
-repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
-base=$(gh pr view "$PR" --json baseRefName -q .baseRefName)
-head=$(gh pr view "$PR" --json headRefOid -q .headRefOid)
+# REST only: Claude Code cloud sessions block GraphQL, which `gh pr view` and
+# `gh repo view` use.
+repo=$(gh api 'repos/{owner}/{repo}' -q .full_name)
+pr=$(gh api "repos/$repo/pulls/$PR")
+base=$(jq -r .base.ref <<<"$pr")
+head=$(jq -r .head.sha <<<"$pr")
 
 # Baseline = the commit the previous review looked at.
 # Two marker shapes: a plain "reviewed: <sha>" comment (older runs, reviewer-loop)
@@ -63,7 +66,9 @@ if [ -z "$baseline" ]; then
   exit 0
 fi
 
-git fetch -q origin "pull/$PR/head" "$base" 2>/dev/null || true
+# The explicit refspec creates origin/<base> in a clone that fetched one branch only;
+# without it `--not origin/<base>` below fails and the delta looks empty.
+git fetch -q origin "pull/$PR/head" "+refs/heads/$base:refs/remotes/origin/$base" 2>/dev/null || true
 
 force_pushed=false
 if ! git cat-file -e "${baseline}^{commit}" 2>/dev/null \
