@@ -41,6 +41,10 @@ Start a new session afterwards. Check that it loaded:
 claude plugin details zahidakhyar-skills
 ```
 
+### For cloud sessions
+
+Claude Code cloud sessions load the plugins of your claude.ai account, not the ones installed on your machine. On [claude.ai/customize/plugins](https://claude.ai/customize/plugins), choose **Add > Add marketplace**, enter `zahidakhyar/skills`, turn on **Sync automatically**, and enable the plugin. Don't upload the plugin as a file: an upload is a fixed copy that never updates.
+
 ### For a whole project
 
 Commit this to the project's `.claude/settings.json`. Anyone who opens the project in Claude Code is offered the marketplace and the plugin, with no manual step:
@@ -73,6 +77,7 @@ Plugin skills are namespaced: `/zahidakhyar-skills:shipit`, `/zahidakhyar-skills
 | [`deliver`](#deliver) | One task end to end, with E2E proof locally and on dev |
 | [`autopilot`](#autopilot) | Your assistant: picks up issues, review requests and Slack threads, one session each |
 | [`visual-qa`](#visual-qa) | Check changed web UI at four viewport widths before a PR |
+| [`datatable-tanstack`](#datatable-tanstack) | Build or debug a data table in a project that already uses TanStack Table v8 |
 | [`recall`](#recall) | Pick earlier work back up, or see where it stands now |
 | [`learned`](#learned) | Save what this session taught Claude to memory |
 
@@ -379,6 +384,10 @@ Screenshots every route the branch changed at four widths and has an independent
 - `--no-fix` reviews only, one round, no commits: `pr-review` uses it on a teammate's PR.
 - `shipit` runs it in its gate for web UI changes. Web only: Expo / React Native screens are skipped.
 
+### datatable-tanstack
+
+Patterns for data tables in React / Next.js projects that already use `@tanstack/react-table` v8, with shadcn/ui and TanStack Query: schema, query layer, columns, table state and rendering each in their own file, with server-side sorting, filtering, pagination and row selection. Claude picks it up when a task builds or changes such a table. It does not push the library into a project whose tables are plain shadcn/ui `Table`, and its examples are not for v9.
+
 ## Per-repo configuration
 
 The skills read their conventions from the repo they run in. None of these files are required.
@@ -411,6 +420,8 @@ Optional plugins. The skills skip the step when the plugin is missing:
 
 `code-review` and `security-review` are built into Claude Code.
 
+In a cloud session GitHub's GraphQL API is blocked, so the skills use the REST forms in [`github-rest.md`](skills/shipit/references/github-rest.md). Draft ↔ ready and resolving a review thread go through routes only cloud sessions have. Project boards have neither and need a click. `orchestrate`, `autopilot` and `review-queue` start sessions through the desktop app and don't run in the cloud.
+
 ## Updating
 
 ```bash
@@ -428,6 +439,7 @@ Installed copies are cached per version (`~/.claude/plugins/cache/<marketplace>/
 | Every skill shows up twice | The skills are loaded from both the plugin and `~/.claude/skills/`. Keep only one (see [local setup](CONTRIBUTING.md#local-setup)) |
 | A change on `main` doesn't arrive | Check that `version` was bumped, then run `claude plugin marketplace update zahidakhyar` |
 | `gh: command not found` / `HTTP 401` | Install `gh` and run `gh auth login` |
+| `gh` says `GitHub GraphQL is not available` | You are in a cloud session. The skills switch to REST ([`github-rest.md`](skills/shipit/references/github-rest.md)); logging in again does not help |
 | `orchestrate` can't start sessions | It needs the Claude desktop app's Code tab |
 
 ## Contributing

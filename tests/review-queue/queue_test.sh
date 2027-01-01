@@ -33,7 +33,7 @@ sha() { git -C "$root/$1" rev-parse "$2"; }
 # pr <number> <head> <reviews json>: what gh answers for that PR
 pr() {
   mkdir -p "$FIX/$1"
-  printf '{"baseRefName":"main","headRefOid":"%s"}\n' "$2" >"$FIX/$1/pr.json"
+  printf '{"base":{"ref":"main"},"head":{"sha":"%s"}}\n' "$2" >"$FIX/$1/pr.json"
   printf '%s\n' "$3" >"$FIX/$1/reviews.json"
 }
 marker() { printf '[{"id":1,"state":"APPROVED","user":{"login":"me"},"commit_id":"%s","submitted_at":"2026-01-01T00:00:00Z","body":"ok\\n<!-- reviewed: %s -->"}]' "$1" "$1"; }
@@ -70,8 +70,8 @@ case "$rest" in
     {"number":3,"title":"three","author":{"login":"cy"},"url":"u3","isDraft":false,"repository":{"nameWithOwner":"o/unchanged"}},
     {"number":4,"title":"four","author":{"login":"di"},"url":"u4","isDraft":false,"repository":{"nameWithOwner":"o/broken"}},
     {"number":5,"title":"five","author":{"login":"ed"},"url":"u5","isDraft":false,"repository":{"nameWithOwner":"o/missing"}}]' ;;
-  " repo view") json=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##' | jq -R '{nameWithOwner: .}') ;;
-  " pr view "*) n=${rest##* }; [ -f "$FIX/$n/pr.json" ] || exit 1; json=$(cat "$FIX/$n/pr.json") ;;
+  " api repos/{owner}/{repo}") json=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##' | jq -R '{full_name: .}') ;;
+  " api repos/"*"/pulls/"[0-9]) n=${rest##*/}; [ -f "$FIX/$n/pr.json" ] || exit 1; json=$(cat "$FIX/$n/pr.json") ;;
   " api repos/"*"/pulls/"*"/reviews") n=${rest%/reviews}; n=${n##*/}; json=$(cat "$FIX/$n/reviews.json") ;;
   " api repos/"*"/comments") json='[]' ;;
   " api user") json='{"login":"me"}' ;;

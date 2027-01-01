@@ -13,6 +13,8 @@ Version file: `package.json`, else `.claude-plugin/plugin.json` (a Claude Code p
 
 ## Flow
 
+`gh` answers `HTTP 403: GitHub GraphQL is not available` (a Claude Code cloud session) → read `${CLAUDE_SKILL_DIR}/../shipit/references/github-rest.md` once and use its REST form of every `gh` command below. It is not an authentication error.
+
 1. **Check state** — `git status --porcelain` must be clean (`npm version` refuses a dirty tree). Uncommitted changes → stop: ask the user to commit/stash first. Also make sure a version file exists; neither `package.json` nor `.claude-plugin/plugin.json` → stop, this skill has nothing to bump.
    Multi-project workspace (e.g. `acme/`, the `workspace/` root): `cd` into the repo that owns the target version file first, not the workspace root.
 
@@ -32,7 +34,7 @@ Version file: `package.json`, else `.claude-plugin/plugin.json` (a Claude Code p
       V="${NEW#v}" perl -0pi -e 's/("version":\s*")[^"]+/$1$ENV{V}/' .claude-plugin/plugin.json
       ```
       `-0` reads the file whole, so only the first `"version"` (the plugin's own) changes. Both files exist → `npm version` first, then run the `perl` line with its `$NEW` so `plugin.json` matches. A `.claude-plugin/marketplace.json` that repeats the plugin's version → set it to the same value. Either way, `git rev-parse -q --verify "refs/tags/$NEW"` succeeds → that version was released before, `git checkout -- .` and ask which bump.
-   2. Repo has a `CHANGELOG.md` → insert `## [x.x.x] - YYYY-MM-DD` above the previous version heading, in the file's existing format (Keep a Changelog: `### Added` / `### Changed` / `### Fixed` / `### Removed`, one line per change with `(#N)`). Source: `rtk proxy git log "$(git describe --tags --abbrev=0)"..HEAD --no-merges --format='%s'`; group trivial bumps (deps, actions) into one line. An `## [Unreleased]` section with content → move its items under the new heading and leave `## [Unreleased]` empty. The file ends with link references (`[0.6.0]: <url>/compare/v0.5.0...v0.6.0`) → keep them current in the same commit. Add the new version's line above the newest version line, copying that line's shape with the versions swapped: label `${NEW#v}` (it must match the heading), from the previous tag (the `git describe` result above) to `$NEW`. No previous tag (first release) → `[${NEW#v}]: <url>/releases/tag/$NEW`. An `[Unreleased]:` line → change its base to `$NEW`; none → do not add one. Add only this release's line: an older heading that has no link line is reported in the output, not backfilled. No link references in the file → add none. Run the repo's formatter on the file if it has one (e.g. `npx prettier --write CHANGELOG.md`). No `CHANGELOG.md` → skip, do not create one.
+   2. Repo has a `CHANGELOG.md` → insert `## [x.x.x] - YYYY-MM-DD` above the previous version heading, in the file's existing format (Keep a Changelog: `### Added` / `### Changed` / `### Fixed` / `### Removed`, one line per change with `(#N)`). Source: `git log "$(git describe --tags --abbrev=0)"..HEAD --no-merges --format='%s'` (as `rtk proxy git log ...` when `rtk` is installed); group trivial bumps (deps, actions) into one line. An `## [Unreleased]` section with content → move its items under the new heading and leave `## [Unreleased]` empty. The file ends with link references (`[0.6.0]: <url>/compare/v0.5.0...v0.6.0`) → keep them current in the same commit. Add the new version's line above the newest version line, copying that line's shape with the versions swapped: label `${NEW#v}` (it must match the heading), from the previous tag (the `git describe` result above) to `$NEW`. No previous tag (first release) → `[${NEW#v}]: <url>/releases/tag/$NEW`. An `[Unreleased]:` line → change its base to `$NEW`; none → do not add one. Add only this release's line: an older heading that has no link line is reported in the output, not backfilled. No link references in the file → add none. Run the repo's formatter on the file if it has one (e.g. `npx prettier --write CHANGELOG.md`). No `CHANGELOG.md` → skip, do not create one.
    3. `git commit -am "chore: release $NEW"` then `git tag -a "$NEW" -m "chore: release $NEW"`.
 
 5. **Push** — `git push -u origin <branch> --follow-tags` (one command, the branch and the annotated tag go together).
@@ -41,10 +43,10 @@ Version file: `package.json`, else `.claude-plugin/plugin.json` (a Claude Code p
    - An open PR exists → skip create, show its URL.
    - None yet → gather the material (6a), write the body exactly per the template (6b) to a file in the scratchpad, then `gh pr create --base <target> --title "release: vx.x.x" --body-file <file>`.
 
-   **6a. Body material.** Range = `$PREV..HEAD~1` (the bump commit itself is excluded). Run this block in **one** Bash call, as is: `rtk proxy git` is required, because the rtk hook truncates `git log` at about 50 lines without any marker, even when piped into `wc`/`grep`.
+   **6a. Body material.** Range = `$PREV..HEAD~1` (the bump commit itself is excluded). Run this block in **one** Bash call, as is: where `rtk` is installed `rtk proxy git` is required, because the rtk hook truncates `git log` at about 50 lines without any marker, even when piped into `wc`/`grep`.
 
    ```bash
-   rgit() { rtk proxy git "$@"; }   # a function, not a variable (zsh does not word-split); not `g`, that is an oh-my-zsh alias
+   rgit() { if command -v rtk >/dev/null; then rtk proxy git "$@"; else git "$@"; fi; }   # a function, not a variable (zsh does not word-split); not `g`, that is an oh-my-zsh alias
    PREV=$(rgit describe --tags --abbrev=0 HEAD~1 2>/dev/null || echo origin/<target>)  # no tag yet = first release
    rgit log "$PREV"..HEAD~1 --no-merges --format='%s'                    # commits, for Changes
    rgit log "$PREV"..HEAD~1 --no-merges --format='%B' | grep -n 'BREAKING CHANGE'  # + `type!:` subjects
@@ -55,7 +57,7 @@ Version file: `package.json`, else `.claude-plugin/plugin.json` (a Claude Code p
    comm -23 <(keys "$PREV") <(keys HEAD)   # removed env
    rgit diff --name-status "$PREV"..HEAD -- '*migrations*'   # A = new migration, M = existing migration edited
    rgit diff --stat "$PREV"..HEAD -- 'openapi.*'  # API contract
-   gh repo view --json nameWithOwner -q .nameWithOwner       # for the compare link
+   gh api 'repos/{owner}/{repo}' -q .full_name               # for the compare link
    ```
 
    Reading the results:

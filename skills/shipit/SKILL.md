@@ -20,19 +20,25 @@ A token starting with `--` is a flag, and `--issue` takes the token after it as 
 
 ## Flow
 
+`gh` answers `HTTP 403: GitHub GraphQL is not available` (a Claude Code cloud session) → read [`github-rest.md`](references/github-rest.md) once and use its REST form of every `gh` command below. It is not an authentication error.
+
 1. Check state — `git status --porcelain` + `git log HEAD --not --remotes --oneline 2>/dev/null` (commits not on any remote).
-   - `origin` is a GitHub URL → `gh repo view --json name`, which reaches the repo the way `gh pr create` will. An authentication error → stop here with the `gh auth login` instruction, before anything is committed or reviewed for a PR that cannot be created.
+   - `origin` is a GitHub URL → `gh repo view --json name`, which reaches the repo the way `gh pr create` will. An authentication error (not the GraphQL 403 above) → stop here with the `gh auth login` instruction, before anything is committed or reviewed for a PR that cannot be created.
    - `origin` is a GitHub URL and this is a feature branch (not `dev`, `develop`, the default branch or the branch the base argument names) → look up its PRs once: `gh pr list --head "$(git branch --show-current)" --state all --json url,state,baseRefName,isDraft,headRefOid,statusCheckRollup`. The one whose state is `OPEN` is "the open PR" that steps 2, 6 and 8 reuse; several open → stop and list them, the user picks. Any other remote, any other branch, or a detached HEAD has no PR to find.
    - No uncommitted changes AND no unpushed commits → stop: "nothing to ship". Two cases do not stop. An open PR and either a flag that acts on it (`--auto-fix`, `--draft`, `--issue`) or a `- [ ] UNVERIFIED:` line in its body (`gh pr view <url> --json body -q .body`) that a passing check in its `statusCheckRollup` covers, as step 8's CI rule reads them → decide the base with step 2, skip steps 3 to 7, then run step 8's open-PR bullet and steps 9 and 10; nothing was pushed, so `## Risk` stays and the Test plan changes only by step 8's CI rule. One of those flags with no open PR to act on → the stop message also says the flag was not applied, and why. The other case continues through every step: a feature branch on GitHub with no open PR, no merged or closed PR whose `headRefOid` is `git rev-parse HEAD` (that one already shipped this commit), and commits ahead of its base. Decide the base with step 2 first, then `git rev-list --count "origin/<base>"..HEAD` (`<base>` when it is not on the remote) must be above 0. It was pushed by hand, or an earlier run stopped after the push, so its PR was never created.
 
 2. Decide the base/target branch — the open PR from step 1 keeps its base: use its `baseRefName`, and when the argument names another branch, say in the output that it was ignored. No open PR → the argument if given (`/shipit main`). Otherwise:
    ```bash
-   git branch -a --format='%(refname:short)' | grep -qxE '(origin/)?dev' && echo dev \
-     || (git branch -a --format='%(refname:short)' | grep -qxE '(origin/)?develop' && echo develop) \
+   for b in dev develop; do
+     { git branch -a --format='%(refname:short)' | grep -qxE "(origin/)?$b" \
+       || git ls-remote --exit-code origin "refs/heads/$b" >/dev/null 2>&1; } && { echo "$b"; break; }
+   done | grep . \
      || git symbolic-ref refs/remotes/origin/HEAD --short 2>/dev/null | sed 's|origin/||' | grep . \
-     || gh repo view --json defaultBranchRef -q .defaultBranchRef.name
+     || gh api 'repos/{owner}/{repo}' -q .default_branch
    ```
-   Order: `dev` → `develop` → the repo's default branch (`origin/HEAD`, or `gh` when the remote was added by hand with `git remote add`).
+   Order: `dev` → `develop` → the repo's default branch (`origin/HEAD`, or `gh` when the remote was added by hand with `git remote add`). `ls-remote` is there for a clone that fetched one branch only, as cloud sessions do: `dev` exists on GitHub but not locally.
+
+   Then, when the base is on the remote, `git fetch origin "+refs/heads/<base>:refs/remotes/origin/<base>"`, so the diffs below have an `origin/<base>` to compare with. Still no `git merge-base origin/<base> HEAD` and `git rev-parse --is-shallow-repository` prints `true` → `git fetch --unshallow origin` first.
 
 3. Decide the working branch:
    - On the base or default branch → create a new branch from the current position: `git checkout -b <type>/<slug>`. Derive the name from the change (e.g. `feat/margin-filter-page`, `fix/otp-expiry`). A new branch has no PR, whatever step 1 found.
@@ -80,7 +86,8 @@ A token starting with `--` is a flag, and `--issue` takes the token after it as 
 9. Output — the PR URL, then a 1-line summary (branch, target, diff size from `git diff --shortstat origin/<base>...HEAD`, or `<base>...HEAD` when base is not on the remote, same as step 4). Diff >400 LOC → add one line suggesting a split; do not block. Step 10's line, when it has one, comes last.
 
 10. Auto-fix — only when step 8 produced a PR URL (newly created or already open). No URL (no remote, remote is not GitHub) → `--auto-fix` does nothing; say in the output that the flag was skipped and why.
-   - No `mcp__ccd_pr__*` tools in this session (the CLI, not the desktop app) → skip the calls below, with or without the flag. The output's last line is: `Auto-fix runs only in the desktop app. To watch this PR here, type /steward.` `/steward` is Claude Code's built-in PR watcher (CI failures, conflicts, review comments; v2.1.330 or later) and only a line the user types starts it, so never invoke it yourself.
+   - No `mcp__ccd_pr__*` tools, but a tool named `subscribe_pr_activity` (a cloud session) → with `--auto-fix`, call it for this PR: its CI results and review comments then wake this session. Without the flag, offer it in one line. Skip the calls below.
+   - Neither (the CLI, not the desktop app) → skip the calls below, with or without the flag. The output's last line is: `Auto-fix runs only in the desktop app. To watch this PR here, type /steward.` `/steward` is Claude Code's built-in PR watcher (CI failures, conflicts, review comments; v2.1.330 or later) and only a line the user types starts it, so never invoke it yourself.
    - With `--auto-fix`, in this order:
      1. `mcp__ccd_pr__get_status` — check whether the PR bar is already bound to this PR. The app's cache can lag behind a `gh pr create` that just ran, so a PR missing here is not an error.
      2. Not bound → `mcp__ccd_pr__bind_pr({ url })` first.
@@ -108,7 +115,8 @@ A token starting with `--` is a flag, and `--issue` takes the token after it as 
 | Gate still red after a fix, or a High/Medium finding that cannot be fixed | Stop before push, report it, branch stays local |
 | `--auto-fix`, PR exists (new or existing) | Step 10: bind if needed → `set_monitor` auto_fix + address_comments |
 | `--auto-fix`, no PR got created | Flag skipped, output states why |
-| PR exists, no `ccd_pr` tools (CLI) | No `set_monitor`; last line tells the user to type `/steward` |
+| PR exists, no `ccd_pr` tools, cloud session | `subscribe_pr_activity` instead, only with `--auto-fix` |
+| PR exists, neither tool (CLI) | No `set_monitor`; last line tells the user to type `/steward` |
 | Clean, pushed, PR open, with `--auto-fix`, `--draft` or `--issue` | No commit, gate or push: the flag is applied to that PR |
 | Clean, pushed, PR open, body has `UNVERIFIED` lines and CI has passing checks | No commit, gate or push: step 8 ticks the lines those checks cover |
 | Nothing to ship | Stop with a message, never create an empty branch/PR |

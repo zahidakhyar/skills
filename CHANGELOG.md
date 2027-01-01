@@ -4,6 +4,18 @@ All notable changes to this plugin are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- `datatable-tanstack`: patterns for data tables in projects that already use TanStack Table v8, with shadcn/ui and TanStack Query.
+
+### Fixed
+
+- `shipit`, `pr-review`, `recheck`, `merged`, `release`, `deliver` and `recall` work in Claude Code cloud sessions, where GitHub's GraphQL API is blocked. They switch to the REST forms in `skills/shipit/references/github-rest.md`, and the `recheck` scripts fall back to REST on their own.
+- `shipit` finds `dev` or `develop` in a clone that fetched only one branch, instead of targeting the default branch.
+- `recheck` no longer reports an empty delta in a clone that fetched only the PR branch.
+- `release` runs without `rtk` installed.
+- `visual-qa` uses the browser that cloud sessions ship with instead of downloading one.
+
 ## [0.15.2] - 2026-12-30
 
 ### Fixed

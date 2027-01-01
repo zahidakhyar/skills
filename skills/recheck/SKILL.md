@@ -15,6 +15,8 @@ Severity labels, body shape and comment style follow `${CLAUDE_SKILL_DIR}/../pr-
 
 **The one rule everything else serves:** a verdict comes from reading the post-fix code or from command output you paste into the report. Commit messages, PR descriptions, and author replies describe *intent*; they are evidence of what someone meant to do, not of what the code now does. Half the point of a recheck is catching the gap between the two.
 
+`gh` answers `HTTP 403: GitHub GraphQL is not available` (a Claude Code cloud session) → read `${CLAUDE_SKILL_DIR}/../shipit/references/github-rest.md` once and use its REST form of every `gh` command below. It is not an authentication error.
+
 ## 1. Get the factual state
 
 ```bash
@@ -58,6 +60,8 @@ gh api --paginate repos/{owner}/{repo}/pulls/<PR>/reviews -q '.[] | select(.body
 gh api --paginate repos/{owner}/{repo}/issues/<PR>/comments -q '.[] | {author:.user.login, body}'
 ```
 
+GraphQL unavailable → `threads.sh` falls back to REST: ids look like `rest:<PR>:<comment id>`, and `isResolved` comes from the cloud session's own route. `isResolved: null` → that route did not answer and `list` cannot leave resolved threads out: read the state from a `mcp__github__*` tool when the session has one, otherwise judge every thread.
+
 Run these inside the repo checkout (`{owner}/{repo}` resolve from it). `--paginate` is not optional: a bare `gh api` list stops at 30 items and `gh pr view --json reviews|comments` at 100, and on a PR that has been through several rounds the review you need is the newest one, which is exactly the one that gets cut.
 
 The review body is the recap: one line per finding (`**<Severity>** `path:line` — gist`) plus any finding outside the diff written in full there, since it has no line to anchor to. Those out-of-diff findings have no thread to resolve, so they only get closed out by being addressed in the report; miss them and the most important finding is the one that silently vanishes. Older reviews may still carry a standalone summary comment, so read the issue comments too.
@@ -100,6 +104,8 @@ Resolve only when the verdict is `FIXED` **and** the thread's `path` is in `chan
 "${CLAUDE_SKILL_DIR}/scripts/threads.sh" resolve <thread-id>
 "${CLAUDE_SKILL_DIR}/scripts/threads.sh" reply <thread-id> "<body>"   # threads that stay open
 ```
+
+`reply` and `resolve` take a `rest:` id too. `resolve` exits 3 → the session has no route for it: use the session's `mcp__github__*` tool for it, or list those threads in the report as "fixed, resolve by hand" with their links.
 
 Resolve a `FIXED` thread without a reply: the author already wrote what they changed under it, and the resolved state is the acknowledgement. A reply belongs only on threads that stay open (what is still wrong, one line) and on `REBUTTED-VALID` (say no change is expected). The verification detail goes in the review body's gate clause, once, not under each thread.
 

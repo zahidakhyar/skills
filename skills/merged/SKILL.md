@@ -19,6 +19,8 @@ A token starting with `--` is a flag; every other token is a PR ref: a number, a
 
 ## Flow
 
+`gh` answers `HTTP 403: GitHub GraphQL is not available` (a Claude Code cloud session) → read `${CLAUDE_SKILL_DIR}/../shipit/references/github-rest.md` once and use its REST form of every `gh` command below. It is not an authentication error.
+
 0. **Repo** — detect sub-repos: `for d in */; do [ -d "$d.git" ] && echo "$d"; done`. No output → the current repo only. Output (a layout like `acme/` or the `workspace/` root) → look for the PR in each sub-repo (`gh pr view <ref>` from inside that directory); steps 1–7 run in the sub-repo that holds the PR. Other sub-repos are left alone: not pulled, not in the table. PR found in more than one sub-repo → pick the one whose head branch still exists locally (`git -C <dir> branch --list <head>`); still more than one, or none → **ask** which repo.
 
 1. **PR** — from the ref or the current branch.
